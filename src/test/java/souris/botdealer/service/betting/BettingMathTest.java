@@ -25,11 +25,11 @@ class BettingMathTest {
 	}
 
 	private static BigDecimal sum(List<BettingMath.Payout> payouts) {
-		return payouts.stream().map(BettingMath.Payout::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+		return payouts.stream().map(payout -> payout.amount()).reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
 	}
 
 	private static BigDecimal payoutOf(List<BettingMath.Payout> payouts, long betId) {
-		return payouts.stream().filter(payout -> payout.betId() == betId).map(BettingMath.Payout::amount)
+		return payouts.stream().filter(payout -> payout.betId() == betId).map(payout -> payout.amount())
 			.findFirst().orElse(BigDecimal.ZERO);
 	}
 

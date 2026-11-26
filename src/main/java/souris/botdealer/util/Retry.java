@@ -48,7 +48,10 @@ public final class Retry {
 				}
 			}
 		}
-		throw lastFailure;
+		if (lastFailure != null) {
+			throw lastFailure;
+		}
+		throw new IllegalStateException("Retry loop exited without result (maxAttempts=" + maxAttempts + ")");
 	}
 
 	/** True when the failure (or any cause) is an optimistic locking conflict. */

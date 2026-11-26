@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 
 import com.sedmelluq.discord.lavaplayer.player.AudioLoadResultHandler;
@@ -435,7 +434,6 @@ class EngineLayerTest {
 	private static final class RecordingHandler implements AudioLoadResultHandler {
 
 		private boolean trackLoaded;
-		private boolean playlistLoaded;
 		private boolean noMatches;
 		private boolean loadFailed;
 
@@ -446,7 +444,6 @@ class EngineLayerTest {
 
 		@Override
 		public void playlistLoaded(AudioPlaylist playlist) {
-			playlistLoaded = true;
 		}
 
 		@Override

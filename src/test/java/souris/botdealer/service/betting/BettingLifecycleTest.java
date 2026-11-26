@@ -16,7 +16,6 @@ import souris.botdealer.domain.BetStatus;
 import souris.botdealer.domain.EventStatus;
 import souris.botdealer.domain.LedgerReason;
 import souris.botdealer.domain.PayoutMode;
-import souris.botdealer.domain.Wallet;
 import souris.botdealer.repository.AppSettingRepository;
 import souris.botdealer.repository.BetEventRepository;
 import souris.botdealer.repository.BetOptionRepository;
@@ -99,7 +98,7 @@ class BettingLifecycleTest {
 	}
 
 	private BigDecimal balance(long userId) {
-		return wallets.find(GUILD, userId).map(Wallet::getBalance).orElse(BigDecimal.ZERO);
+		return wallets.find(GUILD, userId).map(wallet -> wallet.getBalance()).orElse(BigDecimal.ZERO);
 	}
 
 	// ------------------------------------------------------------------ placement

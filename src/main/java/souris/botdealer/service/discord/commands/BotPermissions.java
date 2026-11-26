@@ -7,7 +7,6 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import org.springframework.stereotype.Component;
-import souris.botdealer.domain.GuildConfig;
 import souris.botdealer.service.economy.GuildConfigService;
 
 /**
@@ -41,7 +40,7 @@ public class BotPermissions {
 			return true;
 		}
 		Long adminRole = guildConfig.find(guild.getIdLong())
-			.map(GuildConfig::getAdminRoleId)
+			.map(config -> config.getAdminRoleId())
 			.orElse(null);
 		return adminRole != null && member.getRoles().stream()
 			.anyMatch(role -> role.getIdLong() == adminRole);

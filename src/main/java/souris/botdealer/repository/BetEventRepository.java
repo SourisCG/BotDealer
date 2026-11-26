@@ -7,12 +7,10 @@ import java.time.Instant;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 
 import souris.botdealer.domain.BetEvent;
 import souris.botdealer.domain.EventStatus;
 
-@Repository
 public interface BetEventRepository extends JpaRepository<BetEvent, Long> {
 
 	List<BetEvent> findByGuildIdOrderByCreatedAtDesc(long guildId);

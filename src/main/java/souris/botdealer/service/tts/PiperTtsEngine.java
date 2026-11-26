@@ -130,7 +130,7 @@ public class PiperTtsEngine {
 	/** Releases the native resources; called when the application shuts down. */
 	public void shutdown() {
 		worker.submit(() -> {
-			voices.values().forEach(PiperVoice::close);
+			voices.values().forEach(voice -> voice.close());
 			voices.clear();
 			if (piper != null) {
 				piper.terminate();

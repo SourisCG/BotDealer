@@ -403,7 +403,7 @@ public class MusicService {
 
 	/** Leaves every channel and releases the players; called on shutdown. */
 	public void shutdown() {
-		managers.keySet().forEach(this::leave);
+		managers.keySet().forEach(guildId -> leave(guildId));
 		managers.clear();
 	}
 

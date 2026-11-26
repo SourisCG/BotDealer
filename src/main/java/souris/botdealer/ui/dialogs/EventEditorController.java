@@ -88,16 +88,14 @@ public class EventEditorController {
 	private Label errorLabel;
 
 	private final I18nService i18n;
-	private final EventService events;
 	private final ToggleGroup modeGroup = new ToggleGroup();
 	private final List<OptionRow> optionRows = new ArrayList<>();
 
 	private Dialog<EventService.CreateRequest> dialog;
 	private long guildId;
 
-	public EventEditorController(I18nService i18n, EventService events) {
+	public EventEditorController(I18nService i18n) {
 		this.i18n = i18n;
-		this.events = events;
 	}
 
 	/** Opens the dialog and returns the request when the user confirms. */

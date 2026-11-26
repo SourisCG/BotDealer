@@ -72,7 +72,7 @@ public class VoiceCatalog {
 
 	/** Voices that ship with the installer. */
 	public List<CatalogVoice> bundled() {
-		return voices.stream().filter(CatalogVoice::bundled).toList();
+		return voices.stream().filter(voice -> voice.bundled()).toList();
 	}
 
 	private static List<CatalogVoice> load(ObjectMapper mapper) {

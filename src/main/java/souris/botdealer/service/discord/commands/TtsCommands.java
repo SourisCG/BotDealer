@@ -17,7 +17,6 @@ import souris.botdealer.service.discord.DiscordMessages;
 import souris.botdealer.service.economy.GuildConfigService;
 import souris.botdealer.service.music.MusicService;
 import souris.botdealer.service.tts.TtsService;
-import souris.botdealer.service.tts.VoiceDescriptor;
 import souris.botdealer.service.tts.VoiceRegistry;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
@@ -60,7 +59,6 @@ public class TtsCommands extends AbstractCommandHandler {
 	@Override
 	public void handle(SlashCommandInteractionEvent event) {
 		long guildId = event.getGuild().getIdLong();
-		long userId = event.getUser().getIdLong();
 
 		switch (String.valueOf(event.getSubcommandName())) {
 			case "say" -> {
@@ -114,7 +112,7 @@ public class TtsCommands extends AbstractCommandHandler {
 	}
 
 	private void status(SlashCommandInteractionEvent event, long guildId) {
-		var voice = tts.voiceFor(guildId).map(VoiceDescriptor::id).orElse("-");
+		var voice = tts.voiceFor(guildId).map(descriptor -> descriptor.id()).orElse("-");
 		event.reply(text(event, "tts.reply.status", tts.isReady() ? text(event, "tts.reply.ready")
 			: text(event, "tts.reply.notReady"), voice,
 			settings.getBoolean(AppSettingKey.TTS_READ_ALOUD) ? text(event, "common.on")

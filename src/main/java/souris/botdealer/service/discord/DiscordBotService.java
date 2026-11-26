@@ -156,11 +156,11 @@ public class DiscordBotService {
 	}
 
 	public Optional<SelfUser> selfUser() {
-		return jda().map(JDA::getSelfUser);
+		return jda().map(session -> session.getSelfUser());
 	}
 
 	public List<Guild> guilds() {
-		return jda().map(JDA::getGuilds).orElse(List.of());
+		return jda().map(session -> session.getGuilds()).orElse(List.of());
 	}
 
 	// ------------------------------------------------------------------ helpers

@@ -61,7 +61,7 @@ public class GuildConfigService {
 	@Transactional(readOnly = true)
 	public Locale locale(long guildId) {
 		return find(guildId)
-			.map(GuildConfig::getLocale)
+			.map(config -> config.getLocale())
 			.filter(value -> value != null && !value.isBlank())
 			.map(value -> "es".equalsIgnoreCase(value) ? Locale.of("es") : Locale.ENGLISH)
 			.orElseGet(appSettings::getLanguage);
@@ -69,50 +69,50 @@ public class GuildConfigService {
 
 	@Transactional(readOnly = true)
 	public String currencySingular(long guildId) {
-		return override(guildId, GuildConfig::getCurrencySingular, AppSettingKey.CURRENCY_SINGULAR);
+		return override(guildId, config -> config.getCurrencySingular(), AppSettingKey.CURRENCY_SINGULAR);
 	}
 
 	@Transactional(readOnly = true)
 	public String currencyPlural(long guildId) {
-		return override(guildId, GuildConfig::getCurrencyPlural, AppSettingKey.CURRENCY_PLURAL);
+		return override(guildId, config -> config.getCurrencyPlural(), AppSettingKey.CURRENCY_PLURAL);
 	}
 
 	@Transactional(readOnly = true)
 	public String currencySymbol(long guildId) {
-		return override(guildId, GuildConfig::getCurrencySymbol, AppSettingKey.CURRENCY_SYMBOL);
+		return override(guildId, config -> config.getCurrencySymbol(), AppSettingKey.CURRENCY_SYMBOL);
 	}
 
 	@Transactional(readOnly = true)
 	public BigDecimal startingBalance(long guildId) {
-		return decimalOverride(guildId, GuildConfig::getStartingBalance, AppSettingKey.STARTING_BALANCE);
+		return decimalOverride(guildId, config -> config.getStartingBalance(), AppSettingKey.STARTING_BALANCE);
 	}
 
 	@Transactional(readOnly = true)
 	public int dailyAmount(long guildId) {
-		return intOverride(guildId, GuildConfig::getDailyAmount, AppSettingKey.DAILY_AMOUNT);
+		return intOverride(guildId, config -> config.getDailyAmount(), AppSettingKey.DAILY_AMOUNT);
 	}
 
 	@Transactional(readOnly = true)
 	public int dailyCooldownHours(long guildId) {
-		return intOverride(guildId, GuildConfig::getDailyCooldownHours, AppSettingKey.DAILY_COOLDOWN_HOURS);
+		return intOverride(guildId, config -> config.getDailyCooldownHours(), AppSettingKey.DAILY_COOLDOWN_HOURS);
 	}
 
 	/** Role allowed to control music without being in the bot's voice channel. */
 	@Transactional(readOnly = true)
 	public Long djRoleId(long guildId) {
-		return find(guildId).map(GuildConfig::getDjRoleId).orElse(null);
+		return find(guildId).map(config -> config.getDjRoleId()).orElse(null);
 	}
 
 	@Transactional(readOnly = true)
 	public BigDecimal minBet(long guildId) {
-		BigDecimal value = find(guildId).map(GuildConfig::getMinBet).orElse(null);
+		BigDecimal value = find(guildId).map(config -> config.getMinBet()).orElse(null);
 		return value != null ? value : BigDecimal.ONE;
 	}
 
 	/** Zero means "no upper limit". */
 	@Transactional(readOnly = true)
 	public BigDecimal maxBet(long guildId) {
-		BigDecimal value = find(guildId).map(GuildConfig::getMaxBet).orElse(null);
+		BigDecimal value = find(guildId).map(config -> config.getMaxBet()).orElse(null);
 		return value != null ? value : BigDecimal.ZERO;
 	}
 

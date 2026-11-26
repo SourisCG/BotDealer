@@ -10,7 +10,6 @@ import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import souris.botdealer.domain.Wallet;
 
 /**
  * Periodic top-up members can claim with a command.
@@ -52,7 +51,7 @@ public class DailyRewardService {
 		BigDecimal reward = BigDecimal.valueOf(amount);
 
 		if (amount <= 0 || cooldownHours <= 0) {
-			BigDecimal balance = wallets.find(guildId, userId).map(Wallet::getBalance).orElse(BigDecimal.ZERO);
+			BigDecimal balance = wallets.find(guildId, userId).map(wallet -> wallet.getBalance()).orElse(BigDecimal.ZERO);
 			return new ClaimResult(ClaimResult.Status.DISABLED, BigDecimal.ZERO, balance, null);
 		}
 

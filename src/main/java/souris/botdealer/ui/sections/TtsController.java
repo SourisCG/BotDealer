@@ -207,7 +207,7 @@ public class TtsController {
 	private void refresh() {
 		var installed = voices.voices();
 		String configured = settings.get(AppSettingKey.TTS_VOICE);
-		String effective = tts.voiceFor(selection.selectedGuildId().orElse(0L)).map(VoiceDescriptor::id)
+		String effective = tts.voiceFor(selection.selectedGuildId().orElse(0L)).map(voice -> voice.id())
 			.orElse(configured);
 
 		var rows = installed.stream().map(voice -> new VoiceRow(voice, megabytes(voice.sizeBytes()),

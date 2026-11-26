@@ -231,6 +231,6 @@ public class WalletsController {
 			dialog.initOwner(walletTable.getScene().getWindow());
 		}
 		UiStyles.apply(dialog.getDialogPane());
-		return dialog.showAndWait().map(String::strip).filter(value -> !value.isEmpty());
+		return dialog.showAndWait().map(value -> value.strip()).filter(value -> !value.isEmpty());
 	}
 }

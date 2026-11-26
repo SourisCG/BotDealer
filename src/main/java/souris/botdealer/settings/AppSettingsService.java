@@ -39,7 +39,7 @@ public class AppSettingsService {
 	@Transactional(readOnly = true)
 	public String get(AppSettingKey key) {
 		return repository.findById(key.key())
-			.map(AppSetting::getValue)
+			.map(setting -> setting.getValue())
 			.filter(value -> value != null && !value.isBlank())
 			.orElseGet(key::defaultValue);
 	}
@@ -47,7 +47,7 @@ public class AppSettingsService {
 	@Transactional(readOnly = true)
 	public Optional<String> find(AppSettingKey key) {
 		return repository.findById(key.key())
-			.map(AppSetting::getValue)
+			.map(setting -> setting.getValue())
 			.filter(value -> value != null && !value.isBlank());
 	}
 

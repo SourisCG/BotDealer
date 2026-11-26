@@ -90,7 +90,7 @@ public class YtDlpResolver implements StreamResolver {
 		// --print after_move:filepath writes the final path as the last line.
 		Optional<Path> downloaded = result.stdout().reversed().stream()
 			.filter(line -> !line.isBlank())
-			.map(String::strip)
+			.map(line -> line.strip())
 			.map(Path::of)
 			.filter(Files::isRegularFile)
 			.findFirst();

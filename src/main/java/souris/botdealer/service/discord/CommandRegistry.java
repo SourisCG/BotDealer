@@ -22,7 +22,7 @@ public class CommandRegistry {
 
 	public CommandRegistry(List<CommandHandler> discovered) {
 		discovered.stream()
-			.sorted(java.util.Comparator.comparing(CommandHandler::rootName))
+			.sorted(java.util.Comparator.comparing(handler -> handler.rootName()))
 			.forEach(handler -> handler.definitions()
 				.forEach(definition -> handlers.put(definition.getName(), handler)));
 	}

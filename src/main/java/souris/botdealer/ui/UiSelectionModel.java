@@ -11,7 +11,6 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import net.dv8tion.jda.api.entities.Guild;
 import org.springframework.stereotype.Component;
 import souris.botdealer.service.discord.DiscordBotService;
 import souris.botdealer.service.discord.UiEventBus;
@@ -52,7 +51,7 @@ public class UiSelectionModel {
 	public void refresh() {
 		List<GuildChoice> choices = bot.guilds().stream()
 			.map(guild -> new GuildChoice(guild.getIdLong(), guild.getName()))
-			.sorted(java.util.Comparator.comparing(GuildChoice::name))
+			.sorted(java.util.Comparator.comparing(choice -> choice.name()))
 			.toList();
 		Runnable update = () -> {
 			GuildChoice previous = selected.get();

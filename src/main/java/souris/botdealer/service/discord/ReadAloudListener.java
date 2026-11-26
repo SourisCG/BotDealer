@@ -10,7 +10,6 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import souris.botdealer.service.tts.TtsService;
 import souris.botdealer.settings.AppSettingKey;
@@ -36,13 +35,10 @@ public class ReadAloudListener extends ListenerAdapter {
 
 	private final TtsService tts;
 	private final AppSettingsService settings;
-	private final ObjectProvider<DiscordBotService> bot;
 
-	public ReadAloudListener(TtsService tts, AppSettingsService settings,
-			ObjectProvider<DiscordBotService> bot) {
+	public ReadAloudListener(TtsService tts, AppSettingsService settings) {
 		this.tts = tts;
 		this.settings = settings;
-		this.bot = bot;
 	}
 
 	@Override

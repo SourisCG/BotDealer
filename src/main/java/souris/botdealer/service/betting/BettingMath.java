@@ -44,14 +44,14 @@ public final class BettingMath {
 	// ------------------------------------------------------------------ pools
 
 	public static BigDecimal totalPool(List<Stake> stakes) {
-		return stakes.stream().map(Stake::amount).reduce(Money.ZERO, (a, b) -> a.add(b))
+		return stakes.stream().map(stake -> stake.amount()).reduce(Money.ZERO, (a, b) -> a.add(b))
 			.setScale(Money.SCALE, RoundingMode.HALF_UP);
 	}
 
 	public static BigDecimal poolForOption(List<Stake> stakes, long optionId) {
 		return stakes.stream()
 			.filter(stake -> stake.optionId() == optionId)
-			.map(Stake::amount)
+			.map(stake -> stake.amount())
 			.reduce(Money.ZERO, (a, b) -> a.add(b))
 			.setScale(Money.SCALE, RoundingMode.HALF_UP);
 	}
@@ -152,8 +152,8 @@ public final class BettingMath {
 	public static BigDecimal fixedOddsLiability(List<Stake> stakes, long optionId,
 			Map<Long, BigDecimal> oddsByBetId) {
 		return fixedOddsPayouts(stakes, optionId, oddsByBetId).stream()
-			.map(Payout::amount)
-			.reduce(Money.ZERO, BigDecimal::add);
+			.map(payout -> payout.amount())
+			.reduce(Money.ZERO, (a, b) -> a.add(b));
 	}
 
 	/** Decimal odds implied by a parimutuel pool, for display only. */

@@ -17,7 +17,6 @@ import souris.botdealer.domain.Bet;
 import souris.botdealer.domain.BetEvent;
 import souris.botdealer.domain.BetOption;
 import souris.botdealer.domain.BetStatus;
-import souris.botdealer.domain.EventStatus;
 import souris.botdealer.domain.LedgerReason;
 import souris.botdealer.domain.PayoutMode;
 import souris.botdealer.repository.BetEventRepository;

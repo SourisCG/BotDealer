@@ -132,9 +132,11 @@ public class VoiceRegistry {
 			for (Path model : files.filter(Files::isRegularFile)
 				.filter(path -> path.getFileName().toString().endsWith(MODEL_SUFFIX))
 				.toList()) {
-				Path config = model.resolveSibling(model.getFileName().toString() + ".json");
+				String fileName = model.getFileName().toString();
+				String id = fileName.substring(0, fileName.length() - MODEL_SUFFIX.length());
+				Path config = model.resolveSibling(id + CONFIG_SUFFIX);
 				if (!Files.isRegularFile(config)) {
-					log.debug("Ignoring {} because its .onnx.json is missing", model.getFileName());
+					log.debug("Ignoring {} because its {} is missing", fileName, CONFIG_SUFFIX);
 					continue;
 				}
 				parse(model, config).ifPresent(found::add);
@@ -142,8 +144,8 @@ public class VoiceRegistry {
 		} catch (IOException e) {
 			log.warn("Could not scan the voices folder: {}", e.toString());
 		}
-		found.sort(Comparator.comparing(VoiceDescriptor::languageLabel)
-			.thenComparing(VoiceDescriptor::displayName));
+		found.sort(Comparator.<VoiceDescriptor, String>comparing(voice -> voice.languageLabel())
+			.thenComparing(voice -> voice.displayName()));
 		log.info("Found {} installed voice(s)", found.size());
 		return List.copyOf(found);
 	}
@@ -165,7 +167,7 @@ public class VoiceRegistry {
 			Map<Long, String> speakers = new LinkedHashMap<>();
 			JsonNode speakerMap = root.path("speaker_id_map");
 			if (speakerMap.isObject()) {
-				speakerMap.fields().forEachRemaining(entry ->
+				speakerMap.properties().forEach(entry ->
 					speakers.put(entry.getValue().asLong(), entry.getKey()));
 			}
 

@@ -12,8 +12,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import souris.botdealer.net.HttpFetcher;
-import souris.botdealer.net.HttpFetcher;
-import souris.botdealer.util.Checksum;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -59,17 +57,6 @@ class EngineUpdaterTest {
 			Files.write(target, bytes);
 			return bytes.length;
 		}
-	}
-
-	/**
-	 * A fake "yt-dlp" that is a shell script answering --version, so the updater's
-	 * runnability check exercises a real process without needing yt-dlp.
-	 */
-	private Path fakeEngineScript(String version) throws IOException {
-		Path script = tempDir.resolve("fake-" + version + ".sh");
-		Files.writeString(script, "#!/bin/sh\necho " + version + "\n");
-		EngineInstaller.makeExecutable(script);
-		return script;
 	}
 
 	private byte[] scriptBytes(String version) {
