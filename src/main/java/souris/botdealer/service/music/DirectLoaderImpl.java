@@ -12,12 +12,11 @@ import com.sedmelluq.discord.lavaplayer.source.http.HttpAudioSourceManager;
 import com.sedmelluq.discord.lavaplayer.source.local.LocalAudioSourceManager;
 import dev.lavalink.youtube.clients.AndroidVrWithThumbnail;
 import dev.lavalink.youtube.clients.MusicWithThumbnail;
+import dev.lavalink.youtube.clients.TvHtml5SimplyWithThumbnail;
 import dev.lavalink.youtube.clients.WebWithThumbnail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import souris.botdealer.security.SecretKey;
-import souris.botdealer.security.SecretService;
 import souris.botdealer.service.music.engine.DirectLoader;
 
 /**
@@ -32,8 +31,8 @@ import souris.botdealer.service.music.engine.DirectLoader;
  *       same fallback can hand it a downloaded file.</li>
  * </ul>
  *
- * <p>If a YouTube OAuth refresh token is stored, it is applied here so age-restricted
- * content and bot checks are handled the way the user configured.</p>
+ * <p>Uses anonymous YouTube clients that do not require user sign-in, backed by the
+ * {@code AUTO} yt-dlp fallback if YouTube challenges a request.</p>
  */
 @Component
 public class DirectLoaderImpl implements DirectLoader {
@@ -48,7 +47,7 @@ public class DirectLoaderImpl implements DirectLoader {
 	private final dev.lavalink.youtube.YoutubeAudioSourceManager youtubeSource;
 	private final boolean available;
 
-	public DirectLoaderImpl(SecretService secrets) {
+	public DirectLoaderImpl() {
 		this.playerManager = new DefaultAudioPlayerManager();
 		playerManager.setFrameBufferDuration(FRAME_BUFFER_MILLIS);
 		playerManager.setItemLoaderThreadPoolSize(LOADER_THREADS);
@@ -60,13 +59,9 @@ public class DirectLoaderImpl implements DirectLoader {
 		dev.lavalink.youtube.YoutubeAudioSourceManager created = null;
 		try {
 			created = new dev.lavalink.youtube.YoutubeAudioSourceManager(true,
-				new MusicWithThumbnail(), new WebWithThumbnail(), new AndroidVrWithThumbnail());
+				new AndroidVrWithThumbnail(), new TvHtml5SimplyWithThumbnail(),
+				new MusicWithThumbnail(), new WebWithThumbnail());
 			created.setPlaylistPageCount(PLAYLIST_PAGE_LIMIT);
-			dev.lavalink.youtube.YoutubeAudioSourceManager source = created;
-			secrets.get(SecretKey.YOUTUBE_OAUTH_REFRESH_TOKEN).ifPresent(token -> {
-				source.useOauth2(token, true);
-				log.info("YouTube account linking is active");
-			});
 			playerManager.registerSourceManager(created);
 		} catch (Throwable t) {
 			log.error("Could not register the YouTube source; music will not resolve: {}", t.toString());

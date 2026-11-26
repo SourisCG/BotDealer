@@ -1,6 +1,24 @@
 {
-  "_comment": "BotDealer voice catalog (GPL-3.0, see LICENSE). Curated Piper voices offered in the Text to speech screen. URLs point at the upstream rhasspy/piper-voices repository on Hugging Face. sizeBytes is verified on every download; sha256Model/sha256Config are verified when present, and the build fills them in for the voices shipped in the installer.",
+  "_comment": "BotDealer voice catalog (GPL-3.0, see LICENSE). Curated Piper voices offered in the Text to speech screen. URLs point at the upstream rhasspy/piper-voices repository on Hugging Face. sizeBytes is verified on every download; sha256Model/sha256Config are verified when present.",
   "voices": [
+    {
+      "id": "es_MX-claude-high",
+      "displayName": "Español (México, Claude)",
+      "languageCode": "es_MX",
+      "languageName": "Español",
+      "baseUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high/es_MX-claude-high",
+      "sizeBytes": 63100000,
+      "bundled": true
+    },
+    {
+      "id": "en_US-amy-medium",
+      "displayName": "English (US, Amy)",
+      "languageCode": "en_US",
+      "languageName": "English",
+      "baseUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/en_US-amy-medium",
+      "sizeBytes": 63200000,
+      "bundled": true
+    },
     {
       "id": "es_ES-sharvard-medium",
       "displayName": "Español (Sharvard, 2 voces)",
@@ -8,7 +26,7 @@
       "languageName": "Español",
       "baseUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/es_ES-sharvard-medium",
       "sizeBytes": 76760000,
-      "bundled": true
+      "bundled": false
     },
     {
       "id": "en_US-lessac-medium",
@@ -17,7 +35,7 @@
       "languageName": "English",
       "baseUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium",
       "sizeBytes": 63200000,
-      "bundled": true
+      "bundled": false
     },
     {
       "id": "en_US-libritts_r-medium",
@@ -26,15 +44,6 @@
       "languageName": "English",
       "baseUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium",
       "sizeBytes": 78500000,
-      "bundled": true
-    },
-    {
-      "id": "es_MX-claude-high",
-      "displayName": "Español (México, Claude)",
-      "languageCode": "es_MX",
-      "languageName": "Español",
-      "baseUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high/es_MX-claude-high",
-      "sizeBytes": 63100000,
       "bundled": false
     },
     {

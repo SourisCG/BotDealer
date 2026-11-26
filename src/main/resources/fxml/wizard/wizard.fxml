@@ -122,7 +122,6 @@
                 </VBox>
             </VBox>
             <Label text="%wizard.music.adsNote" styleClass="note-label" wrapText="true"/>
-            <Label text="%wizard.music.oauthNote" styleClass="note-label" wrapText="true"/>
         </VBox>
 
         <!-- Step 5: TTS -->

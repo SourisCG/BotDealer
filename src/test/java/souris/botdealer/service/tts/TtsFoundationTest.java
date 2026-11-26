@@ -152,7 +152,7 @@ class TtsFoundationTest {
 			Map.of("M", 0, "F", 1));
 		writeVoice(voices, "en_US-lessac-medium", "en_US", "English", 22050, Map.of());
 
-		VoiceRegistry registry = new VoiceRegistry(new BundledAssets(), MAPPER, voices);
+		VoiceRegistry registry = new VoiceRegistry(BundledAssets.disabled(), MAPPER, voices);
 		var found = registry.refresh();
 
 		assertEquals(2, found.size());
@@ -178,7 +178,7 @@ class TtsFoundationTest {
 		writeVoice(voices, "en_US-lessac-medium", "en_US", "English", 22050, Map.of());
 		writeVoice(voices, "es_ES-sharvard-medium", "es_ES", "Español", 22050, Map.of());
 
-		VoiceRegistry registry = new VoiceRegistry(new BundledAssets(), MAPPER, voices);
+		VoiceRegistry registry = new VoiceRegistry(BundledAssets.disabled(), MAPPER, voices);
 
 		assertEquals("es_ES-sharvard-medium", registry.defaultVoice().orElseThrow().id());
 	}
@@ -190,7 +190,7 @@ class TtsFoundationTest {
 		Files.writeString(voices.resolve("orphan.onnx"), "model without config");
 		writeVoice(voices, "en_US-lessac-medium", "en_US", "English", 22050, Map.of());
 
-		VoiceRegistry registry = new VoiceRegistry(new BundledAssets(), MAPPER, voices);
+		VoiceRegistry registry = new VoiceRegistry(BundledAssets.disabled(), MAPPER, voices);
 
 		assertEquals(1, registry.refresh().size());
 		assertTrue(registry.find("orphan").isEmpty());
@@ -203,7 +203,7 @@ class TtsFoundationTest {
 		Files.writeString(voices.resolve("broken.onnx"), "model");
 		Files.writeString(voices.resolve("broken.onnx.json"), "{ this is not json");
 
-		VoiceRegistry registry = new VoiceRegistry(new BundledAssets(), MAPPER, voices);
+		VoiceRegistry registry = new VoiceRegistry(BundledAssets.disabled(), MAPPER, voices);
 
 		assertTrue(registry.refresh().isEmpty(), "a broken voice must be skipped, not fatal");
 	}
@@ -213,7 +213,7 @@ class TtsFoundationTest {
 		Path voices = tempDir.resolve("voices");
 		Files.createDirectories(voices);
 		writeVoice(voices, "en_US-lessac-medium", "en_US", "English", 22050, Map.of());
-		VoiceRegistry registry = new VoiceRegistry(new BundledAssets(), MAPPER, voices);
+		VoiceRegistry registry = new VoiceRegistry(BundledAssets.disabled(), MAPPER, voices);
 
 		assertTrue(registry.delete("en_US-lessac-medium"));
 
@@ -225,7 +225,7 @@ class TtsFoundationTest {
 
 	@Test
 	void anEmptyFolderIsNotAnError(@TempDir Path tempDir) {
-		VoiceRegistry registry = new VoiceRegistry(new BundledAssets(), MAPPER, tempDir.resolve("missing"));
+		VoiceRegistry registry = new VoiceRegistry(BundledAssets.disabled(), MAPPER, tempDir.resolve("missing"));
 
 		assertTrue(registry.voices().isEmpty());
 		assertTrue(registry.defaultVoice().isEmpty());

@@ -18,17 +18,23 @@
 ## Everyday commands
 
 ```bash
-mvn verify                 # compile + unit tests
-mvn javafx:run             # run the desktop app from sources
-mvn -Ppackage -Djpackage.type=app-image package   # portable folder under target/dist
+./mvnw verify -Dskip.assets=true   # compile + unit tests (offline)
+./mvnw package                     # standalone jar with bundled Piper voices
+./mvnw javafx:run                  # run the desktop app from sources
+./packaging/linux/build-appimage.sh   # Linux .AppImage + standalone jar
 ```
 
 ## Installers
 
+```powershell
+.\packaging\windows\build-exe.ps1     # Windows .exe installer + standalone jar
+```
+
 ```bash
-mvn -Ppackage -Djpackage.type=rpm package   # Fedora / RHEL
-mvn -Ppackage -Djpackage.type=deb package   # Debian / Mint / Ubuntu
-mvn -Ppackage -Djpackage.type=exe package   # Windows installer
+./mvnw -Ppackage -Djpackage.type=app-image package   # portable folder under target/dist
+./mvnw -Ppackage -Djpackage.type=rpm package         # Fedora / RHEL
+./mvnw -Ppackage -Djpackage.type=deb package         # Debian / Mint / Ubuntu
+./mvnw -Ppackage -Djpackage.type=exe package         # Windows installer
 ```
 
 Artifacts land in `target/dist/`. The application image bundles its own Java runtime
@@ -59,11 +65,7 @@ mvn -Ppackage -Djpackage.type=rpm -Djpackage.home=/opt/jdk-25 package
 1. `maven-jar-plugin` writes the **plain** application jar (the Spring Boot fat jar is
    skipped: jpackage needs a normal classpath jar, not nested jars).
 2. `maven-dependency-plugin` copies every runtime dependency next to it in `target/app`.
-3. `AssetFetcher` (run through `exec:java`, reusing the app's own download code) fills
-   `target/app/voices` and `target/app/engines` with the assets the installer ships:
-   three Piper voices, yt-dlp and Deno. Files that are already there are left alone, so a
-   CI cache hit costs nothing. Skip it with `-Dskip.assets=true` for a small installer
-   that downloads the engines on demand instead.
+3. `AssetFetcher` downloads the two bundled Piper voices (`es_MX-claude-high` and `en_US-amy-medium`) into the jar (`--voices-only`) and `yt-dlp`/`Deno` into `target/app/engines` (`--engines-only`). Skip downloads with `-Dskip.assets=true`.
 4. `jpackage` builds a jlink runtime and a native launcher, then bundles `target/app`.
 
 ### Installer size
@@ -71,9 +73,9 @@ mvn -Ppackage -Djpackage.type=rpm -Djpackage.home=/opt/jdk-25 package
 | Content | Approximate size |
 |---|---|
 | Java runtime (jlink) + application + dependencies | ~250 MB |
-| Three Piper voices | ~208 MB |
+| Two bundled Piper voices (inside jar) | ~126 MB |
 | yt-dlp + Deno | ~120 MB |
-| **Total application image** | **~650 MB** |
+| **Total application image** | **~500 MB** |
 
 This is the cost of the "the user installs nothing" requirement: offline speech and a
 self-contained music engine, both bundled. `-Dskip.assets=true` builds a ~250 MB
@@ -88,19 +90,13 @@ is easy to miss and matters: without it the freedesktop keychain backend cannot 
 `com.sun.security.auth.module.UnixSystem` and the packaged app silently falls back to the
 encrypted file store.
 
-## Release artifacts (CI)
-
-`.github/workflows/release.yml` builds, on every `v*` tag:
+## Distribution artifacts
 
 | Artifact | Platform |
 |---|---|
-| `BotDealer-<v>.exe` | Windows installer |
-| `BotDealer-<v>.rpm` | Fedora / RHEL |
-| `BotDealer-<v>.deb` | Debian / Mint / Ubuntu |
-| `BotDealer-<v>-windows-app-image.zip` | Portable, no installation |
-| `BotDealer-<v>-linux-app-image.tar.gz` | Portable, no installation |
-| `botdealer-<v>.jar` | Portable jar, requires Java 25 |
-| `SHA256SUMS` | Checksums for every artifact above |
+| `BotDealer-<v>.exe` | Windows installer (zero dependencies) |
+| `BotDealer-<v>-x86_64.AppImage` | Linux portable AppImage (zero dependencies) |
+| `BotDealer-<v>.jar` | Cross-platform jar with voices embedded (requires Java 25) |
 
 Each platform job also runs the packaged app with `--self-test`, which boots Spring,
 checks the database, the credential backend and the bundled assets, then exits with a

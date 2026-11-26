@@ -8,9 +8,9 @@
 	(at your option) any later version. See LICENSE for details.
 
 	Profiles:
-	  (default)  dev build: mvn verify / mvn javafx:run
-	  package    jpackage installers (.exe/.rpm/.deb/app-image)  [Phase 2]
-	  portable   zipped app-image + fat jar                       [Phase 2]
+	  (default)  dev build: mvn verify / mvn javafx:run (jar includes bundled voices)
+	  package    jpackage installers (.exe/.rpm/.deb/app-image)
+	  appimage   Linux zero-dependency .AppImage + .jar
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -81,9 +81,11 @@
 		-->
 		<jpackage.modules>java.se,jdk.security.auth,jdk.crypto.ec,jdk.zipfs,jdk.charsets,jdk.localedata,jdk.net,jdk.unsupported,jdk.unsupported.desktop,jdk.jfr</jpackage.modules>
 		<jpackage.jvm.options>--enable-native-access=ALL-UNNAMED</jpackage.jvm.options>
+		<!-- -Dskip.assets=true skips downloading bundled voices/engines for fast offline tests. -->
+		<skip.assets>false</skip.assets>
 	</properties>
 
-	<!-- jpackage executable name differs on Windows -->
+	<!-- jpackage executable name and icon differ on Windows -->
 	<profiles>
 		<profile>
 			<id>os-unix</id>
@@ -93,6 +95,7 @@
 			<properties>
 				<jpackage.bin>${jpackage.home}/bin/jpackage</jpackage.bin>
 				<java.bin>${jpackage.home}/bin/java</java.bin>
+				<jpackage.icon>${project.basedir}/packaging/icon.png</jpackage.icon>
 			</properties>
 		</profile>
 		<profile>
@@ -103,6 +106,7 @@
 			<properties>
 				<jpackage.bin>${jpackage.home}/bin/jpackage.exe</jpackage.bin>
 				<java.bin>${jpackage.home}/bin/java.exe</java.bin>
+				<jpackage.icon>${project.basedir}/packaging/icon.ico</jpackage.icon>
 			</properties>
 		</profile>
 
@@ -119,8 +123,6 @@
 			<id>package</id>
 			<properties>
 				<jpackage.type>app-image</jpackage.type>
-				<!-- -Dskip.assets=true builds a small installer without the bundled voices/engines. -->
-				<skip.assets>false</skip.assets>
 			</properties>
 			<build>
 				<plugins>
@@ -181,14 +183,13 @@
 						</executions>
 					</plugin>
 					<!--
-						Downloads the bundled Piper voices and the yt-dlp/Deno binaries into the
-						jpackage input, so the installers are self-contained. Skippable with
-						-Dskip.assets=true; already-present files are left alone, which makes a CI
-						cache hit free.
+						Downloads the yt-dlp/Deno binaries into the jpackage input (voices are already
+						embedded inside the main jar by bundle-voices). Skippable with -Dskip.assets=true.
 					-->
 					<plugin>
 						<groupId>org.codehaus.mojo</groupId>
 						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.6.4</version>
 						<executions>
 							<execution>
 								<id>download-bundled-assets</id>
@@ -208,6 +209,7 @@
 										<argument>-cp</argument>
 										<classpath/>
 										<argument>souris.botdealer.diagnostics.AssetFetcher</argument>
+										<argument>--engines-only</argument>
 										<argument>${jpackage.input}</argument>
 									</arguments>
 								</configuration>
@@ -231,6 +233,8 @@
 										<argument>${app.vendor}</argument>
 										<argument>--description</argument>
 										<argument>${app.description}</argument>
+										<argument>--icon</argument>
+										<argument>${jpackage.icon}</argument>
 										<argument>--input</argument>
 										<argument>${jpackage.input}</argument>
 										<argument>--main-jar</argument>
@@ -243,6 +247,46 @@
 										<argument>${jpackage.jvm.options}</argument>
 										<argument>--dest</argument>
 										<argument>${jpackage.dest}</argument>
+									</arguments>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+		<!-- Linux AppImage + standalone jar -->
+		<profile>
+			<id>appimage</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.springframework.boot</groupId>
+						<artifactId>spring-boot-maven-plugin</artifactId>
+						<configuration>
+							<skip>true</skip>
+						</configuration>
+					</plugin>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.6.4</version>
+						<executions>
+							<execution>
+								<id>bundle-voices</id>
+								<phase>none</phase>
+							</execution>
+							<execution>
+								<id>build-appimage</id>
+								<phase>package</phase>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<configuration>
+									<executable>bash</executable>
+									<arguments>
+										<argument>${project.basedir}/packaging/linux/build-appimage.sh</argument>
 									</arguments>
 								</configuration>
 							</execution>
@@ -457,6 +501,42 @@
 				</configuration>
 			</plugin>
 			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<archive>
+						<manifestEntries>
+							<Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+						</manifestEntries>
+					</archive>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>exec-maven-plugin</artifactId>
+				<version>3.6.4</version>
+				<executions>
+					<execution>
+						<id>bundle-voices</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>exec</goal>
+						</goals>
+						<configuration>
+							<skip>${skip.assets}</skip>
+							<executable>${java.bin}</executable>
+							<arguments>
+								<argument>-cp</argument>
+								<classpath/>
+								<argument>souris.botdealer.diagnostics.AssetFetcher</argument>
+								<argument>--voices-only</argument>
+								<argument>${project.build.outputDirectory}/bundled/voices</argument>
+							</arguments>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<configuration>
@@ -479,6 +559,4 @@
 			</plugin>
 		</plugins>
 	</build>
-
-	<!-- jpackage ("package") and distributable ("portable") profiles are added in Phase 2. -->
 </project>

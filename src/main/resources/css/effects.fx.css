@@ -1,0 +1,19 @@
+/*
+ * BotDealer design system - subtle motion and focus effects (GPL-3.0, see LICENSE).
+ */
+
+.primary-button:pressed,
+.secondary-button:pressed,
+.small-button:pressed,
+.danger-button:pressed {
+	-fx-scale-x: 0.98;
+	-fx-scale-y: 0.98;
+}
+
+.card:hover {
+	-fx-border-color: #4e5058;
+}
+
+.card-danger:hover {
+	-fx-border-color: -danger;
+}

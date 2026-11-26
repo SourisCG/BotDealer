@@ -25,10 +25,6 @@ public class UiRouter {
 
 	private static final Logger log = LoggerFactory.getLogger(UiRouter.class);
 
-	private static final String[] STYLESHEETS = {
-		"/css/base.css", "/css/components.css", "/css/effects.css"
-	};
-
 	private final FxViewLoader viewLoader;
 	private final I18nService i18n;
 	private final AppSettingsService settings;
@@ -59,9 +55,7 @@ public class UiRouter {
 		Parent root = viewLoader.load(view.fxmlPath());
 		Scene scene = new Scene(root, stage.getWidth() > 0 ? stage.getWidth() : 980,
 			stage.getHeight() > 0 ? stage.getHeight() : 640);
-		for (String stylesheet : STYLESHEETS) {
-			scene.getStylesheets().add(UiRouter.class.getResource(stylesheet).toExternalForm());
-		}
+		UiStyles.apply(scene);
 		stage.setScene(scene);
 		stage.setTitle(i18n.get("app.title"));
 		log.debug("Showing view {}", view);

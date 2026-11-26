@@ -32,6 +32,7 @@ import souris.botdealer.service.economy.WalletService;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
 import souris.botdealer.ui.UiSelectionModel;
+import souris.botdealer.ui.UiStyles;
 
 /**
  * Wallets screen: balances for the selected guild, an admin adjustment action and the
@@ -229,6 +230,7 @@ public class WalletsController {
 		if (walletTable.getScene() != null) {
 			dialog.initOwner(walletTable.getScene().getWindow());
 		}
+		UiStyles.apply(dialog.getDialogPane());
 		return dialog.showAndWait().map(String::strip).filter(value -> !value.isEmpty());
 	}
 }

@@ -4,9 +4,12 @@
 package souris.botdealer.diagnostics;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import souris.botdealer.net.HttpFetcher;
@@ -16,40 +19,56 @@ import souris.botdealer.service.music.engine.EngineInstaller;
 import souris.botdealer.service.tts.VoiceCatalog;
 
 /**
- * Build-time helper that fills the jpackage input with the assets the installers ship.
+ * Build-time helper that downloads bundled Piper voices (embedded inside the jar) and
+ * external yt-dlp/Deno binaries (shipped in native installers).
  *
- * <p>Run by the {@code package} Maven profile as
- * {@code AssetFetcher <target/app>}, it downloads the bundled Piper voices and the
- * yt-dlp/Deno binaries so the installer is self-contained. Reusing the application's own
- * download code keeps the build and the runtime in agreement about file names and
- * verification.</p>
- *
- * <p>Already-present files of the expected size are left alone, so re-running the build
- * (or a CI cache hit) costs nothing.</p>
- *
- * <p>It intentionally does not bundle the yt-dlp EJS solver: yt-dlp fetches that small
- * component from its own release page when the engine needs it, which is the officially
- * supported path.</p>
+ * <p>Modes:</p>
+ * <ul>
+ *   <li>{@code --voices-only <dir>} — caches bundled voices in {@code .cache/bundled-voices},
+ *       copies them into {@code <dir>}, and writes {@code <dir>/manifest.txt}.</li>
+ *   <li>{@code --engines-only <dir>} — places {@code yt-dlp} and {@code deno} under
+ *       {@code <dir>/engines}.</li>
+ *   <li>{@code <dir>} — fetches both {@code <dir>/voices} and {@code <dir>/engines}.</li>
+ * </ul>
  */
 public final class AssetFetcher {
 
 	private static final ObjectMapperHolder MAPPER = new ObjectMapperHolder();
+	private static final Path VOICE_CACHE_DIR = Path.of(".cache", "bundled-voices");
 
 	private AssetFetcher() {
 	}
 
 	public static void main(String[] args) {
 		if (args.length < 1) {
-			System.err.println("usage: AssetFetcher <jpackage-input-dir>");
+			System.err.println("usage: AssetFetcher [--voices-only|--engines-only] <dir>");
 			System.exit(2);
 		}
-		Path input = Path.of(args[0]);
+		String mode = "all";
+		Path targetDir;
+		if ("--voices-only".equals(args[0]) || "--engines-only".equals(args[0])) {
+			if (args.length < 2) {
+				System.err.println("usage: AssetFetcher " + args[0] + " <dir>");
+				System.exit(2);
+			}
+			mode = args[0];
+			targetDir = Path.of(args[1]);
+		} else {
+			targetDir = Path.of(args[0]);
+		}
+
 		HttpFetcher fetcher = new HttpFetcherImpl();
 		int failures = 0;
 
 		try {
-			failures += fetchVoices(fetcher, input.resolve("voices"));
-			failures += fetchEngines(fetcher, input.resolve("engines"));
+			switch (mode) {
+				case "--voices-only" -> failures += fetchVoices(fetcher, targetDir, true);
+				case "--engines-only" -> failures += fetchEngines(fetcher, targetDir.resolve("engines"));
+				default -> {
+					failures += fetchVoices(fetcher, targetDir.resolve("voices"), false);
+					failures += fetchEngines(fetcher, targetDir.resolve("engines"));
+				}
+			}
 		} catch (Exception e) {
 			System.err.println("Asset fetching failed: " + e);
 			System.exit(1);
@@ -59,44 +78,60 @@ public final class AssetFetcher {
 			System.err.println(failures + " asset(s) could not be prepared");
 			System.exit(1);
 		}
-		System.out.println("Bundled assets are ready under " + input.toAbsolutePath());
+		System.out.println("Bundled assets are ready under " + targetDir.toAbsolutePath());
 	}
 
 	// ------------------------------------------------------------------ voices
 
-	private static int fetchVoices(HttpFetcher fetcher, Path voicesDir) throws IOException {
+	private static int fetchVoices(HttpFetcher fetcher, Path voicesDir, boolean writeManifest) throws IOException {
 		Files.createDirectories(voicesDir);
+		Files.createDirectories(VOICE_CACHE_DIR);
 		int failures = 0;
 		List<VoiceCatalog.CatalogVoice> bundled = new VoiceCatalog(MAPPER.get()).bundled();
 		if (bundled.isEmpty()) {
 			System.err.println("The voice catalog lists no bundled voices");
 			return 1;
 		}
+		List<String> manifestEntries = new ArrayList<>();
 		for (VoiceCatalog.CatalogVoice voice : bundled) {
-			failures += fetchVoiceFile(fetcher, voice.modelUrl(),
-				voicesDir.resolve(voice.id() + ".onnx"), voice.sizeBytes());
-			failures += fetchVoiceFile(fetcher, voice.configUrl(),
-				voicesDir.resolve(voice.id() + ".onnx.json"), 0);
+			String modelName = voice.id() + ".onnx";
+			String configName = voice.id() + ".onnx.json";
+			failures += fetchCachedVoiceFile(fetcher, voice.modelUrl(),
+				VOICE_CACHE_DIR.resolve(modelName), voicesDir.resolve(modelName), voice.sizeBytes());
+			failures += fetchCachedVoiceFile(fetcher, voice.configUrl(),
+				VOICE_CACHE_DIR.resolve(configName), voicesDir.resolve(configName), 0);
+			manifestEntries.add(modelName);
+			manifestEntries.add(configName);
+		}
+		if (writeManifest && failures == 0) {
+			Collections.sort(manifestEntries);
+			Files.writeString(voicesDir.resolve("manifest.txt"),
+				String.join("\n", manifestEntries) + "\n", StandardCharsets.UTF_8);
 		}
 		return failures;
 	}
 
-	private static int fetchVoiceFile(HttpFetcher fetcher, String url, Path target, long expectedSize) {
+	private static int fetchCachedVoiceFile(HttpFetcher fetcher, String url, Path cacheTarget,
+			Path outputTarget, long expectedSize) {
 		try {
-			if (isUsable(target, expectedSize)) {
-				System.out.println("  cached  " + target.getFileName());
-				return 0;
+			if (!isUsable(cacheTarget, expectedSize)) {
+				System.out.println("  fetching " + cacheTarget.getFileName());
+				fetcher.download(url, cacheTarget);
+				if (expectedSize > 0 && Files.size(cacheTarget) < expectedSize / 2) {
+					System.err.println("  truncated: " + cacheTarget.getFileName());
+					Files.deleteIfExists(cacheTarget);
+					return 1;
+				}
+			} else {
+				System.out.println("  cached  " + cacheTarget.getFileName());
 			}
-			System.out.println("  fetching " + target.getFileName());
-			fetcher.download(url, target);
-			if (expectedSize > 0 && Files.size(target) < expectedSize / 2) {
-				System.err.println("  truncated: " + target.getFileName());
-				Files.deleteIfExists(target);
-				return 1;
+			if (!isUsable(outputTarget, expectedSize)
+					|| Files.size(outputTarget) != Files.size(cacheTarget)) {
+				Files.copy(cacheTarget, outputTarget, StandardCopyOption.REPLACE_EXISTING);
 			}
 			return 0;
 		} catch (IOException e) {
-			System.err.println("  failed: " + target.getFileName() + " (" + e.getMessage() + ")");
+			System.err.println("  failed: " + cacheTarget.getFileName() + " (" + e.getMessage() + ")");
 			return 1;
 		}
 	}

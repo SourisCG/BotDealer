@@ -59,14 +59,13 @@ public class WizardController {
 
 	private static final String TOKEN_HELP_URL = "https://discord.com/developers/applications";
 
-	/** Bundled Piper voices offered during setup (Phase 5 replaces this with the registry). */
+	/** Bundled Piper voices offered during setup. */
 	private static final Map<String, String> VOICE_LABEL_KEYS = new LinkedHashMap<>();
 
 	static {
 		VOICE_LABEL_KEYS.put("", "wizard.tts.voice.default");
-		VOICE_LABEL_KEYS.put("es_ES-sharvard-medium", "wizard.tts.voice.esSharvard");
-		VOICE_LABEL_KEYS.put("en_US-lessac-medium", "wizard.tts.voice.enLessac");
-		VOICE_LABEL_KEYS.put("en_US-libritts_r-medium", "wizard.tts.voice.enLibritts");
+		VOICE_LABEL_KEYS.put("es_MX-claude-high", "wizard.tts.voice.esClaude");
+		VOICE_LABEL_KEYS.put("en_US-amy-medium", "wizard.tts.voice.enAmy");
 	}
 
 	private static final int STEP_COUNT = 6;

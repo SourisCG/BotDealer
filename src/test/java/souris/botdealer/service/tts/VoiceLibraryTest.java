@@ -73,7 +73,7 @@ class VoiceLibraryTest {
 	}
 
 	private VoiceRegistry registryIn(Path voicesDir) {
-		return new VoiceRegistry(new BundledAssets(), MAPPER, voicesDir);
+		return new VoiceRegistry(BundledAssets.disabled(), MAPPER, voicesDir);
 	}
 
 	@Test
@@ -81,7 +81,7 @@ class VoiceLibraryTest {
 		VoiceCatalog catalog = new VoiceCatalog(MAPPER);
 
 		assertFalse(catalog.voices().isEmpty(), "the catalog resource must load");
-		assertEquals(3, catalog.bundled().size(), "three voices ship in the installer");
+		assertEquals(2, catalog.bundled().size(), "two voices ship inside the application");
 		assertTrue(catalog.voices().stream().anyMatch(v -> v.languageCode().startsWith("es")));
 		assertTrue(catalog.voices().stream().anyMatch(v -> v.languageCode().startsWith("en")));
 		catalog.voices().forEach(v -> {
@@ -89,7 +89,8 @@ class VoiceLibraryTest {
 			assertTrue(v.modelUrl().endsWith(".onnx"));
 			assertTrue(v.configUrl().endsWith(".onnx.json"));
 		});
-		assertTrue(catalog.find("es_ES-sharvard-medium").isPresent());
+		assertTrue(catalog.find("es_MX-claude-high").isPresent());
+		assertTrue(catalog.find("en_US-amy-medium").isPresent());
 		assertTrue(catalog.find("does-not-exist").isEmpty());
 		assertTrue(catalog.find(null).isEmpty());
 	}

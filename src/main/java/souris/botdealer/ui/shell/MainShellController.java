@@ -30,14 +30,13 @@ import souris.botdealer.settings.MusicEngine;
 import souris.botdealer.ui.FxViewLoader;
 import souris.botdealer.ui.Section;
 import souris.botdealer.ui.UiRouter;
-import souris.botdealer.ui.sections.PlaceholderController;
 
 /**
  * Sidebar navigation, status bar and the bot connect/disconnect control.
  *
  * <p>Section roots are cached so switching tabs does not rebuild the scene graph. Every
- * FXML controller is prototype-scoped, so the cached placeholder roots each keep their
- * own controller instance.</p>
+ * FXML controller is prototype-scoped, so cached section roots each keep their own
+ * controller instance.</p>
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -122,11 +121,7 @@ public class MainShellController {
 	}
 
 	private Parent loadSection(Section section) {
-		FxViewLoader.LoadedView loaded = viewLoader.loadWithController(section.fxmlPath());
-		if (loaded.controller() instanceof PlaceholderController placeholder) {
-			placeholder.configure(section);
-		}
-		return loaded.root();
+		return viewLoader.load(section.fxmlPath());
 	}
 
 	// ---------------------------------------------------------------- bot control
@@ -147,6 +142,10 @@ public class MainShellController {
 			label = label + " · " + i18n.get(bot.lastErrorKey());
 		}
 		botStatusLabel.setText(i18n.get("shell.status.bot", label));
+		botStatusLabel.pseudoClassStateChanged(
+			javafx.css.PseudoClass.getPseudoClass("connected"), status == BotStatus.CONNECTED);
+		botStatusLabel.pseudoClassStateChanged(
+			javafx.css.PseudoClass.getPseudoClass("error"), status == BotStatus.ERROR);
 		botToggleButton.setText(status == BotStatus.CONNECTED || status == BotStatus.STARTING
 			? i18n.get("shell.bot.disconnect")
 			: i18n.get("shell.bot.connect"));

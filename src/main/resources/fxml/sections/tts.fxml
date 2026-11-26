@@ -74,8 +74,8 @@
             <VBox styleClass="card" spacing="8" VBox.vgrow="ALWAYS">
                 <Label fx:id="downloadTitle" styleClass="card-title"/>
                 <ListView fx:id="catalogList" prefHeight="150" VBox.vgrow="ALWAYS"/>
-                <Button fx:id="downloadButton" onAction="#downloadVoice" styleClass="small-button"/>
-                <ProgressBar fx:id="downloadProgress" prefWidth="300"/>
+                <Button fx:id="downloadButton" onAction="#downloadVoice" styleClass="primary-button" maxWidth="Infinity"/>
+                <ProgressBar fx:id="downloadProgress" maxWidth="Infinity"/>
             </VBox>
 
             <VBox styleClass="card" spacing="8">

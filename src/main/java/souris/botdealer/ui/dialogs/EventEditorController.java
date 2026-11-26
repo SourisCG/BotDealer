@@ -34,6 +34,7 @@ import souris.botdealer.domain.PayoutMode;
 import souris.botdealer.i18n.I18nService;
 import souris.botdealer.service.betting.BetValidationException;
 import souris.botdealer.service.betting.EventService;
+import souris.botdealer.ui.UiStyles;
 
 /**
  * Event editor dialog: title, description, payout mode, dynamic option rows, closing
@@ -117,6 +118,7 @@ public class EventEditorController {
 		}
 		dialog.getDialogPane().setContent(root);
 		dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+		UiStyles.apply(dialog.getDialogPane());
 
 		headingLabel.setText(i18n.get("events.editor.heading"));
 		titleFieldLabel.setText(i18n.get("events.editor.titleLabel"));
@@ -149,6 +151,7 @@ public class EventEditorController {
 
 		Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
 		okButton.setText(i18n.get("events.editor.create"));
+		okButton.getStyleClass().add("primary-button");
 		okButton.addEventFilter(ActionEvent.ACTION, event -> {
 			String error = validate();
 			if (error != null) {

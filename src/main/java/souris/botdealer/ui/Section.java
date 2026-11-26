@@ -12,7 +12,7 @@ public enum Section {
 	DASHBOARD("dashboard", "/fxml/sections/dashboard.fxml"),
 	EVENTS("events", "/fxml/sections/events.fxml"),
 	WALLETS("wallets", "/fxml/sections/wallets.fxml"),
-	MUSIC("music", "/fxml/sections/placeholder.fxml"),
+	MUSIC("music", "/fxml/sections/music.fxml"),
 	TTS("tts", "/fxml/sections/tts.fxml"),
 	GUILDS("guilds", "/fxml/sections/guilds.fxml"),
 	SETTINGS("settings", "/fxml/sections/settings.fxml"),

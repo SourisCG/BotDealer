@@ -41,11 +41,6 @@ public final class SelfTest {
 
 	private final List<String> failures = new ArrayList<>();
 	private final List<String> warnings = new ArrayList<>();
-	private final souris.botdealer.service.music.engine.EngineInstaller engines =
-		new souris.botdealer.service.music.engine.EngineInstaller(new souris.botdealer.config.BundledAssets());
-	private final souris.botdealer.service.tts.VoiceRegistry voiceRegistry =
-		new souris.botdealer.service.tts.VoiceRegistry(new souris.botdealer.config.BundledAssets(),
-			com.fasterxml.jackson.databind.json.JsonMapper.builder().build());
 
 	private SelfTest() {
 	}
@@ -82,7 +77,7 @@ public final class SelfTest {
 			checkDatabase(context);
 			checkI18n(context);
 			checkCredentialStore(context);
-			checkBundledAssets();
+			checkBundledAssets(context);
 		} catch (Exception e) {
 			fail("Spring context failed to start: " + rootCause(e));
 		} finally {
@@ -150,29 +145,27 @@ public final class SelfTest {
 		}
 	}
 
-	private void checkBundledAssets() {
+	private void checkBundledAssets(ConfigurableApplicationContext context) {
+		var engines = context.getBean(souris.botdealer.service.music.engine.EngineInstaller.class);
+		var voiceRegistry = context.getBean(souris.botdealer.service.tts.VoiceRegistry.class);
 		// Seed first, exactly like a real first launch would, then report what landed.
 		try {
 			engines.seedFromBundle();
 		} catch (Exception e) {
 			warn("Could not seed the bundled engines: " + rootCause(e));
 		}
+		int voiceCount = 0;
+		try {
+			voiceCount = voiceRegistry.voices().size();
+		} catch (Exception e) {
+			warn("Could not read the voice registry: " + rootCause(e));
+		}
 		Path voices = AppPaths.dataDir().resolve("voices");
 		Path enginesDir = AppPaths.dataDir().resolve("engines");
 		reportAsset("voices", voices);
 		reportAsset("music engines", enginesDir);
-		reportVoiceCount();
-	}
-
-	/** Loads the registry so the seeded voices are parsed, not just present. */
-	private void reportVoiceCount() {
-		try {
-			int count = voiceRegistry.voices().size();
-			if (count > 0) {
-				pass("Voice registry parsed " + count + " voice(s)");
-			}
-		} catch (Exception e) {
-			warn("Could not read the voice registry: " + rootCause(e));
+		if (voiceCount > 0) {
+			pass("Voice registry parsed " + voiceCount + " voice(s)");
 		}
 	}
 
@@ -181,8 +174,7 @@ public final class SelfTest {
 				&& directory.toFile().list().length > 0) {
 			pass("Bundled " + label + " present: " + directory);
 		} else {
-			warn("No bundled " + label + " found at " + directory
-				+ " (downloadable from Settings when that phase lands)");
+			warn("No bundled " + label + " found at " + directory);
 		}
 	}
 

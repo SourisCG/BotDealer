@@ -41,16 +41,13 @@ import souris.botdealer.service.music.engine.EngineInstaller;
 import souris.botdealer.service.music.engine.EngineRouter;
 import souris.botdealer.service.music.engine.EngineStatus;
 import souris.botdealer.service.music.engine.EngineUpdater;
-import souris.botdealer.service.music.engine.YouTubeOauthService;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
-import souris.botdealer.ui.FxViewLoader;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiUtils;
-import souris.botdealer.ui.dialogs.YoutubeOauthController;
 
 /**
- * Music screen: transport controls, queue, engine status and the YouTube account.
+ * Music screen: transport controls, queue and engine status.
  *
  * <p>The now-playing card refreshes on a one-second tick so the progress bar moves;
  * everything else reacts to {@link MusicEvents} from the service.</p>
@@ -132,16 +129,6 @@ public class MusicController {
 	@FXML
 	private Label engineResult;
 	@FXML
-	private Label accountTitle;
-	@FXML
-	private Label accountStatus;
-	@FXML
-	private Button linkAccountButton;
-	@FXML
-	private Button unlinkAccountButton;
-	@FXML
-	private Label accountHint;
-	@FXML
 	private Label localFilesTitle;
 	@FXML
 	private Label localFilesHint;
@@ -165,28 +152,24 @@ public class MusicController {
 	private final EngineRouter router;
 	private final EngineUpdater updater;
 	private final EngineInstaller installer;
-	private final YouTubeOauthService oauth;
 	private final DiscordBotService bot;
 	private final AppSettingsService settings;
 	private final UiSelectionModel selection;
-	private final FxViewLoader viewLoader;
 
 	private Timeline ticker;
 
 	public MusicController(I18nService i18n, MusicService music, EngineRouter router, EngineUpdater updater,
-			EngineInstaller installer, YouTubeOauthService oauth, DiscordBotService bot,
-			AppSettingsService settings, UiSelectionModel selection, FxViewLoader viewLoader,
+			EngineInstaller installer, DiscordBotService bot,
+			AppSettingsService settings, UiSelectionModel selection,
 			UiEventBus uiEvents) {
 		this.i18n = i18n;
 		this.music = music;
 		this.router = router;
 		this.updater = updater;
 		this.installer = installer;
-		this.oauth = oauth;
 		this.bot = bot;
 		this.settings = settings;
 		this.selection = selection;
-		this.viewLoader = viewLoader;
 		uiEvents.subscribe(event -> {
 			if (event instanceof MusicEvents) {
 				refresh();
@@ -200,8 +183,6 @@ public class MusicController {
 		addLabel.setText(i18n.get("music.add"));
 		queueTitle.setText(i18n.get("music.queue"));
 		engineTitle.setText(i18n.get("music.engine.title"));
-		accountTitle.setText(i18n.get("music.account.title"));
-		accountHint.setText(i18n.get("music.account.hint"));
 		localFilesTitle.setText(i18n.get("music.localFiles.title"));
 		localFilesHint.setText(i18n.get("music.localFiles.hint"));
 		volumeLabel.setText(i18n.get("music.volume"));
@@ -212,8 +193,6 @@ public class MusicController {
 		clearButton.setText(i18n.get("music.clear"));
 		updateEngineButton.setText(i18n.get("music.engine.update"));
 		openEnginesButton.setText(i18n.get("music.engine.open"));
-		linkAccountButton.setText(i18n.get("music.account.link"));
-		unlinkAccountButton.setText(i18n.get("music.account.unlink"));
 		openMusicFolderButton.setText(i18n.get("music.localFiles.open"));
 
 		queueIndexColumn.setCellValueFactory(cell -> new SimpleStringProperty(Integer.toString(cell.getValue().index())));
@@ -230,7 +209,6 @@ public class MusicController {
 
 		onGuildChanged();
 		refreshEngineCard();
-		refreshAccountCard();
 		refresh();
 
 		ticker = new Timeline(new KeyFrame(Duration.seconds(1), event -> refresh()));
@@ -389,33 +367,6 @@ public class MusicController {
 			status.ytDlpVersion().isBlank() ? "-" : status.ytDlpVersion(),
 			status.denoVersion().isBlank() ? "-" : status.denoVersion()));
 		updateEngineButton.setDisable(!installer.hasBundledEngines() && !status.ytDlpAvailable());
-	}
-
-	// ------------------------------------------------------------------ account card
-
-	@FXML
-	private void linkAccount() {
-		YoutubeOauthController dialog = (YoutubeOauthController) viewLoader
-			.loadWithController("/fxml/dialogs/youtube-oauth.fxml").controller();
-		java.util.Optional.ofNullable(nowPlayingValue.getScene())
-			.ifPresent(scene -> dialog.show(scene.getWindow()));
-		refreshAccountCard();
-	}
-
-	@FXML
-	private void unlinkAccount() {
-		if (!UiUtils.confirm(i18n.get("music.account.unlink.confirm.title"),
-			i18n.get("music.account.unlink.confirm.header"), i18n.get("music.account.unlink.confirm.body"))) {
-			return;
-		}
-		oauth.disconnect();
-		refreshAccountCard();
-	}
-
-	private void refreshAccountCard() {
-		accountStatus.setText(i18n.get(oauth.isLinked() ? "music.account.linked" : "music.account.notLinked"));
-		linkAccountButton.setDisable(!oauth.isAvailable());
-		unlinkAccountButton.setDisable(!oauth.isLinked());
 	}
 
 	// ------------------------------------------------------------------ refresh

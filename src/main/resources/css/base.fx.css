@@ -1,0 +1,50 @@
+/*
+ * BotDealer design system - Discord dark palette tokens (GPL-3.0, see LICENSE).
+ */
+.root {
+	-bg-deepest: #1e1f22;
+	-bg-sidebar: #2b2d31;
+	-bg-main: #313338;
+	-bg-elevated: #2b2d31;
+	-bg-hover: #383a40;
+	-bg-active: #404249;
+	-bg-input: #1e1f22;
+	-border-subtle: #3f4147;
+	-border-strong: #4e5058;
+
+	-accent: #5865f2;
+	-accent-hover: #4752c4;
+	-accent-pressed: #3c45a5;
+	-accent-soft: rgba(88, 101, 242, 0.18);
+
+	-green: #23a559;
+	-green-hover: #1a8345;
+	-green-soft: #57f287;
+	-danger: #da373c;
+	-danger-hover: #a1282c;
+	-warn: #f0b232;
+
+	-ink: #f2f3f5;
+	-ink-secondary: #b5bac1;
+	-ink-muted: #949ba4;
+
+	/* Override JavaFX Modena built-ins so no white surfaces or blue highlights leak through */
+	-fx-base: #2b2d31;
+	-fx-background: #313338;
+	-fx-control-inner-background: #1e1f22;
+	-fx-control-inner-background-alt: #26282c;
+	-fx-accent: #5865f2;
+	-fx-default-button: #5865f2;
+	-fx-focus-color: #5865f2;
+	-fx-faint-focus-color: rgba(88, 101, 242, 0.22);
+	-fx-text-base-color: #f2f3f5;
+	-fx-text-background-color: #f2f3f5;
+	-fx-text-inner-color: #f2f3f5;
+	-fx-selection-bar: #5865f2;
+	-fx-selection-bar-non-focused: #404249;
+
+	-fx-font-family: "Segoe UI", "Inter", "Ubuntu", "Noto Sans", "System", sans-serif;
+	-fx-font-size: 13px;
+	-fx-background-color: -bg-main;
+	-fx-text-fill: -ink;
+}

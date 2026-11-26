@@ -95,16 +95,6 @@
             </VBox>
 
             <VBox styleClass="card" spacing="8">
-                <Label fx:id="accountTitle" styleClass="card-title"/>
-                <Label fx:id="accountStatus" styleClass="card-value" wrapText="true"/>
-                <HBox spacing="8">
-                    <Button fx:id="linkAccountButton" onAction="#linkAccount" styleClass="small-button"/>
-                    <Button fx:id="unlinkAccountButton" onAction="#unlinkAccount" styleClass="small-button"/>
-                </HBox>
-                <Label fx:id="accountHint" styleClass="note-label" wrapText="true"/>
-            </VBox>
-
-            <VBox styleClass="card" spacing="8">
                 <Label fx:id="localFilesTitle" styleClass="card-title"/>
                 <Label fx:id="localFilesHint" styleClass="note-label" wrapText="true"/>
                 <Button fx:id="openMusicFolderButton" onAction="#openMusicFolder" styleClass="small-button"/>

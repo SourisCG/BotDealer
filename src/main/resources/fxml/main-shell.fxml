@@ -19,12 +19,14 @@
             </padding>
             <Label text="%app.title" styleClass="sidebar-brand"/>
             <Label text="%app.tagline" styleClass="sidebar-tagline" wrapText="true"/>
+            <Region styleClass="sidebar-divider"/>
             <VBox fx:id="navBox" spacing="4">
                 <VBox.margin>
-                    <Insets top="14"/>
+                    <Insets top="8"/>
                 </VBox.margin>
             </VBox>
             <Region VBox.vgrow="ALWAYS"/>
+            <Region styleClass="sidebar-divider"/>
             <HBox spacing="6" alignment="CENTER_LEFT" styleClass="language-switcher">
                 <Button fx:id="languageEnButton" text="EN" onAction="#switchToEnglish" styleClass="lang-button"/>
                 <Button fx:id="languageEsButton" text="ES" onAction="#switchToSpanish" styleClass="lang-button"/>
@@ -34,8 +36,8 @@
     </left>
     <center>
         <VBox>
-            <HBox styleClass="status-bar" spacing="18" alignment="CENTER_LEFT">
-                <Label fx:id="botStatusLabel"/>
+            <HBox styleClass="status-bar" spacing="16" alignment="CENTER_LEFT">
+                <Label fx:id="botStatusLabel" styleClass="status-pill"/>
                 <Label fx:id="engineStatusLabel"/>
                 <Label fx:id="currencyStatusLabel"/>
                 <Label fx:id="storageStatusLabel"/>

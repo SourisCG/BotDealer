@@ -61,6 +61,7 @@ public final class UiUtils {
 		area.setWrapText(true);
 		area.setPrefRowCount(10);
 		alert.getDialogPane().setContent(area);
+		UiStyles.apply(alert.getDialogPane());
 		return alert;
 	}
 
@@ -69,6 +70,7 @@ public final class UiUtils {
 		Alert alert = new Alert(Alert.AlertType.CONFIRMATION, body, ButtonType.CANCEL, ButtonType.OK);
 		alert.setTitle(title);
 		alert.setHeaderText(header);
+		UiStyles.apply(alert.getDialogPane());
 		return alert.showAndWait().filter(ButtonType.OK::equals).isPresent();
 	}
 }
