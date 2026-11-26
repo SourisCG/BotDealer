@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import souris.botdealer.domain.AppSetting;
 import souris.botdealer.repository.AppSettingRepository;
 
@@ -30,10 +31,14 @@ public class AppSettingsService {
 
 	private static final Logger log = LoggerFactory.getLogger(AppSettingsService.class);
 
-	private final AppSettingRepository repository;
+	private static final Object WRITE_LOCK = new Object();
 
-	public AppSettingsService(AppSettingRepository repository) {
+	private final AppSettingRepository repository;
+	private final TransactionTemplate transactions;
+
+	public AppSettingsService(AppSettingRepository repository, TransactionTemplate transactions) {
 		this.repository = repository;
+		this.transactions = transactions;
 	}
 
 	@Transactional(readOnly = true)
@@ -51,12 +56,19 @@ public class AppSettingsService {
 			.filter(value -> value != null && !value.isBlank());
 	}
 
-	@Transactional
 	public void set(AppSettingKey key, String value) {
 		String stored = value == null ? "" : value;
-		AppSetting setting = repository.findById(key.key()).orElseGet(() -> new AppSetting(key.key(), stored));
-		setting.setValue(stored);
-		repository.save(setting);
+		// Commit inside the lock: a synchronized @Transactional method would release the
+		// monitor before the proxy commits, letting two first writes both insert.
+		synchronized (WRITE_LOCK) {
+			transactions.execute(status -> {
+				AppSetting setting = repository.findById(key.key())
+					.orElseGet(() -> new AppSetting(key.key(), stored));
+				setting.setValue(stored);
+				repository.save(setting);
+				return null;
+			});
+		}
 	}
 
 	@Transactional
@@ -66,7 +78,16 @@ public class AppSettingsService {
 
 	@Transactional(readOnly = true)
 	public boolean getBoolean(AppSettingKey key) {
-		return Boolean.parseBoolean(get(key).strip());
+		String raw = get(key).strip();
+		if ("true".equalsIgnoreCase(raw)) {
+			return true;
+		}
+		if ("false".equalsIgnoreCase(raw)) {
+			return false;
+		}
+		log.warn("Setting '{}' is not a boolean ('{}'); using the default '{}'", key.key(), raw,
+			key.defaultValue());
+		return Boolean.parseBoolean(key.defaultValue().strip());
 	}
 
 	@Transactional(readOnly = true)
@@ -76,7 +97,18 @@ public class AppSettingsService {
 
 	@Transactional(readOnly = true)
 	public double getDouble(AppSettingKey key) {
-		return parseNumber(key, Double::parseDouble).doubleValue();
+		String raw = get(key).strip();
+		try {
+			double parsed = Double.parseDouble(raw);
+			if (Double.isFinite(parsed)) {
+				return parsed;
+			}
+		} catch (NumberFormatException e) {
+			// Fall through to the default below.
+		}
+		log.warn("Setting '{}' is not a finite number ('{}'); using the default '{}'", key.key(), raw,
+			key.defaultValue());
+		return Double.parseDouble(key.defaultValue());
 	}
 
 	@Transactional(readOnly = true)
@@ -119,7 +151,6 @@ public class AppSettingsService {
 		return snapshot;
 	}
 
-	@Transactional
 	public void replaceAll(Map<AppSettingKey, String> values) {
 		values.forEach(this::set);
 	}

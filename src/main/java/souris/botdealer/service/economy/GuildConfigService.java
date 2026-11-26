@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import souris.botdealer.domain.GuildConfig;
 import souris.botdealer.repository.GuildConfigRepository;
 import souris.botdealer.settings.AppSettingKey;
@@ -27,12 +28,18 @@ public class GuildConfigService {
 
 	private static final Logger log = LoggerFactory.getLogger(GuildConfigService.class);
 
+	/** Serializes first-use creation; the insert commits before the lock is released. */
+	private static final Object CREATE_LOCK = new Object();
+
 	private final GuildConfigRepository repository;
 	private final AppSettingsService appSettings;
+	private final TransactionTemplate transactions;
 
-	public GuildConfigService(GuildConfigRepository repository, AppSettingsService appSettings) {
+	public GuildConfigService(GuildConfigRepository repository, AppSettingsService appSettings,
+			TransactionTemplate transactions) {
 		this.repository = repository;
 		this.appSettings = appSettings;
+		this.transactions = transactions;
 	}
 
 	@Transactional(readOnly = true)
@@ -41,17 +48,21 @@ public class GuildConfigService {
 	}
 
 	/** Returns the stored overrides, creating an empty row on first use. */
-	@Transactional
 	public GuildConfig getOrCreate(long guildId) {
-		return repository.findById(guildId).orElseGet(() -> {
-			log.debug("Creating guild configuration for {}", guildId);
-			return repository.save(new GuildConfig(guildId, null, null, null, null, null, null, null,
-				null, null, null, null, null, null, java.time.Instant.now(), null));
-		});
+		// The transaction must commit before another thread is allowed to look for the
+		// row; a plain synchronized @Transactional method would release the lock before
+		// the proxy commits, letting both threads insert and hit the primary key.
+		synchronized (CREATE_LOCK) {
+			return transactions.execute(status -> repository.findById(guildId).orElseGet(() -> {
+				log.debug("Creating guild configuration for {}", guildId);
+				return repository.save(new GuildConfig(guildId, null, null, null, null, null, null, null,
+					null, null, null, null, null, null, java.time.Instant.now(), null));
+			}));
+		}
 	}
 
 	@Transactional
-	public GuildConfig save(GuildConfig config) {
+	public synchronized GuildConfig save(GuildConfig config) {
 		config.setUpdatedAt(java.time.Instant.now());
 		return repository.save(config);
 	}

@@ -55,7 +55,21 @@ public class MediaCache {
 
 	/** Builds the target path yt-dlp should write to. */
 	public Path targetFor(String baseName, String extension) {
-		return directory.resolve(baseName + "." + extension);
+		String safeBase = safeFilePart(baseName);
+		String safeExtension = safeFilePart(extension);
+		Path candidate = directory.resolve(safeBase + "." + safeExtension).normalize();
+		if (!candidate.getParent().equals(directory.normalize())) {
+			throw new IllegalArgumentException("Cache path escapes the media directory: " + baseName);
+		}
+		return candidate;
+	}
+
+	private static String safeFilePart(String value) {
+		if (value == null || value.isBlank() || value.contains("/") || value.contains("\\")
+				|| value.contains("..") || value.equals(".")) {
+			throw new IllegalArgumentException("Unsafe media cache name: " + value);
+		}
+		return value;
 	}
 
 	/** Marks a file as recently used so pruning keeps it longer. */

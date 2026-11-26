@@ -7,6 +7,7 @@ import java.util.Locale;
 
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import souris.botdealer.i18n.I18nService;
 import souris.botdealer.service.music.RepeatMode;
@@ -21,6 +22,8 @@ public final class MusicEmbeds {
 
 	private static final int COLOR_MUSIC = 0x38A3A5;
 	private static final int PROGRESS_WIDTH = 16;
+	private static final int MAX_DESCRIPTION = MessageEmbed.DESCRIPTION_MAX_LENGTH;
+	private static final int MAX_THUMBNAIL_URL = 2_000;
 
 	private MusicEmbeds() {
 	}
@@ -31,7 +34,7 @@ public final class MusicEmbeds {
 		EmbedBuilder embed = new EmbedBuilder()
 			.setColor(COLOR_MUSIC)
 			.setTitle(i18n.get(locale, paused ? "music.embed.paused" : "music.embed.playing"))
-			.setDescription("**" + info.title + "**\n" + info.author);
+			.setDescription(clamp("**" + info.title + "**\n" + info.author, MAX_DESCRIPTION));
 
 		embed.addField(i18n.get(locale, "music.embed.progress"),
 			progressBar(track) + "\n" + formatDuration(track.getPosition()) + " / "
@@ -41,10 +44,38 @@ public final class MusicEmbeds {
 		embed.addField(i18n.get(locale, "music.embed.repeat"), i18n.get(locale, repeat.labelKey()), true);
 		embed.addField(i18n.get(locale, "music.embed.queue"), Integer.toString(queueSize), true);
 
-		if (info.artworkUrl != null && !info.artworkUrl.isBlank()) {
+		if (isSafeThumbnailUrl(info.artworkUrl)) {
 			embed.setThumbnail(info.artworkUrl);
 		}
 		return embed.build();
+	}
+
+	private static boolean isSafeThumbnailUrl(String url) {
+		if (url == null || url.isBlank() || url.length() > MAX_THUMBNAIL_URL) {
+			return false;
+		}
+		String lower = url.toLowerCase(java.util.Locale.ROOT);
+		if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+			return false;
+		}
+		try {
+			java.net.URI.create(url);
+			return true;
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
+	}
+
+	private static String clamp(String value, int maxLength) {
+		if (value == null || value.length() <= maxLength) {
+			return value;
+		}
+		int cut = maxLength - 1;
+		if (cut > 0 && Character.isHighSurrogate(value.charAt(cut - 1))
+				&& Character.isLowSurrogate(value.charAt(cut))) {
+			cut--;
+		}
+		return value.substring(0, cut) + "\u2026";
 	}
 
 	/** One line per queued track, numbered from 1 like {@code /queue} shows them. */
@@ -63,7 +94,7 @@ public final class MusicEmbeds {
 			builder.append(index++).append(". **").append(track.getInfo().title).append("** · ")
 				.append(formatDuration(track.getDuration())).append('\n');
 		}
-		return builder.toString();
+		return clamp(builder.toString(), Message.MAX_CONTENT_LENGTH);
 	}
 
 	/** {@code mm:ss}, or {@code h:mm:ss} for long tracks. */

@@ -74,7 +74,18 @@ public class BundledAssets {
 
 	/** A named folder inside the bundled content, e.g. {@code engines} or {@code voices}. */
 	public Optional<Path> directory(String name) {
-		return root().map(base -> base.resolve(name)).filter(Files::isDirectory);
+		if (name == null || name.isBlank()) {
+			return Optional.empty();
+		}
+		return root().flatMap(base -> {
+			Path normalizedBase = base.toAbsolutePath().normalize();
+			Path candidate = normalizedBase.resolve(name).normalize();
+			if (!candidate.startsWith(normalizedBase)) {
+				log.warn("Refusing bundled path outside the app image: {}", name);
+				return Optional.empty();
+			}
+			return Files.isDirectory(candidate) ? Optional.of(candidate) : Optional.empty();
+		});
 	}
 
 	/**
@@ -84,7 +95,7 @@ public class BundledAssets {
 	 * @return the relative paths that were copied
 	 */
 	public List<String> seed(String name, Path target) {
-		if (!seedingEnabled) {
+		if (!seedingEnabled || name == null || name.isBlank()) {
 			return List.of();
 		}
 		List<String> copied = new ArrayList<>();
@@ -144,11 +155,12 @@ public class BundledAssets {
 		}
 		try {
 			Files.createDirectories(target);
+			Path normalizedTarget = target.toAbsolutePath().normalize();
 			try (Stream<Path> files = Files.walk(source.get())) {
 				for (Path file : files.filter(Files::isRegularFile).toList()) {
 					String relative = source.get().relativize(file).toString();
-					Path destination = target.resolve(relative);
-					if (Files.exists(destination)) {
+					Path destination = normalizedTarget.resolve(relative).normalize();
+					if (!destination.startsWith(normalizedTarget) || Files.exists(destination)) {
 						continue;
 					}
 					Files.createDirectories(destination.getParent());

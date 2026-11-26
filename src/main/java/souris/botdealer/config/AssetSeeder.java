@@ -43,11 +43,16 @@ public class AssetSeeder {
 				if (!seededEngines.isEmpty()) {
 					log.info("Prepared {} bundled engine file(s)", seededEngines.size());
 				}
+			} catch (Exception e) {
+				// A missing or readonly engine bundle must not prevent voices from working.
+				log.warn("Could not prepare the bundled engines: {}", e.toString());
+			}
+			try {
 				// VoiceRegistry seeds as part of its first scan.
 				int voiceCount = voices.voices().size();
 				log.info("{} voice(s) available", voiceCount);
 			} catch (Exception e) {
-				log.warn("Could not prepare the bundled assets: {}", e.toString());
+				log.warn("Could not prepare the bundled voices: {}", e.toString());
 			}
 		});
 	}

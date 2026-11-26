@@ -169,7 +169,7 @@ public class EventService {
 	/** Resolves an event, paying the winners of {@code winningOptionId}. */
 	public SettlementReport settle(long eventId, long winningOptionId) {
 		return Retry.onConflict(() -> transactions.execute(status -> {
-			BetEvent event = events.findById(eventId)
+			BetEvent event = events.findByIdForUpdate(eventId)
 				.orElseThrow(() -> new BetValidationException("event.error.notFound"));
 			if (event.getStatus().isFinal()) {
 				throw new BetValidationException("event.error.alreadyFinal");
@@ -250,7 +250,7 @@ public class EventService {
 	/** Cancels an event and returns every stake. */
 	public SettlementReport cancel(long eventId) {
 		return Retry.onConflict(() -> transactions.execute(status -> {
-			BetEvent event = events.findById(eventId)
+			BetEvent event = events.findByIdForUpdate(eventId)
 				.orElseThrow(() -> new BetValidationException("event.error.notFound"));
 			if (event.getStatus().isFinal()) {
 				throw new BetValidationException("event.error.alreadyFinal");
@@ -304,7 +304,7 @@ public class EventService {
 	private BetEvent transition(long eventId, EventStatus target,
 			java.util.function.Consumer<BetEvent> guard) {
 		return Retry.onConflict(() -> transactions.execute(status -> {
-			BetEvent event = events.findById(eventId)
+			BetEvent event = events.findByIdForUpdate(eventId)
 				.orElseThrow(() -> new BetValidationException("event.error.notFound"));
 			guard.accept(event);
 			event.setStatus(target);

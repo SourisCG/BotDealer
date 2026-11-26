@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 import souris.botdealer.domain.Wallet;
 
+/** Wallet lookup, search, totals and the per-guild uniqueness constraint queries. */
 public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
 	Optional<Wallet> findByGuildIdAndUserId(long guildId, long userId);

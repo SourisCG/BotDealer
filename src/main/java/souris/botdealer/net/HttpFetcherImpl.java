@@ -59,7 +59,11 @@ public class HttpFetcherImpl implements HttpFetcher {
 			return Files.size(target);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
+			Files.deleteIfExists(temp);
 			throw new IOException("Interrupted while downloading " + url, e);
+		} catch (IOException e) {
+			Files.deleteIfExists(temp);
+			throw e;
 		}
 	}
 

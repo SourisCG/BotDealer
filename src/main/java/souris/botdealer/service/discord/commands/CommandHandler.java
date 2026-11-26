@@ -24,6 +24,11 @@ public interface CommandHandler {
 	/** Executes the interaction. Exceptions are translated by the dispatcher. */
 	void handle(SlashCommandInteractionEvent event);
 
+	/** False only for commands that make sense in a direct message. */
+	default boolean guildOnly() {
+		return true;
+	}
+
 	/** Root command name of the first definition, for logging and diagnostics. */
 	default String rootName() {
 		return definitions().isEmpty() ? "" : definitions().get(0).getName();

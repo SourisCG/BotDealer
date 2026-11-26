@@ -75,7 +75,8 @@ queue**. The bot joins, plays and leaves when you tell it to.
 | Queue | Numbered list, matching the numbers `/queue` shows. |
 
 The engine card shows which engines are ready, their versions, and buttons to update them
-or open the folder. The YouTube account card is optional; see [MUSIC.md](MUSIC.md).
+or open the folder. YouTube account linking is not available in this version; see
+[MUSIC.md](MUSIC.md).
 
 ## Text to speech
 
@@ -86,7 +87,9 @@ Offline neural voices that run on your own computer.
   voices, useful for testing without Discord) or **Delete**.
 - **More voices**: download additional ones with a progress bar. Voices are 60–80 MB.
 - **Speech settings**: speed, whether the bot reads the voice channel chat aloud, and
-  whether the music is lowered while it speaks.
+  whether the music is lowered while it speaks. The voice and read-aloud switch are global
+  and only server managers can change them from Discord with `/tts`. The desktop app's
+  operator can change them locally.
 
 Read-aloud only reads messages written in the text chat of the voice channel the bot is
 in, and only from members in that channel. It needs the privileged Message Content intent

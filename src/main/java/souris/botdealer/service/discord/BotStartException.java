@@ -15,13 +15,13 @@ public class BotStartException extends RuntimeException {
 	public BotStartException(String messageKey, Object... arguments) {
 		super(messageKey);
 		this.messageKey = messageKey;
-		this.arguments = arguments;
+		this.arguments = arguments == null ? new Object[0] : arguments.clone();
 	}
 
 	public BotStartException(String messageKey, Throwable cause, Object... arguments) {
 		super(messageKey, cause);
 		this.messageKey = messageKey;
-		this.arguments = arguments;
+		this.arguments = arguments == null ? new Object[0] : arguments.clone();
 	}
 
 	public String messageKey() {

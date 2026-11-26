@@ -7,9 +7,14 @@ import souris.botdealer.TestTokens;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,6 +25,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Validates the token checker against a local stub of Discord's API, so tests never
@@ -127,5 +135,103 @@ class TokenValidatorTest {
 
 		assertEquals(TokenValidation.Status.NETWORK_ERROR, result.status());
 		assertEquals("wizard.token.result.network", result.messageKey());
+	}
+
+	@Test
+	void reportsForbiddenAsInvalidAndStripsWhitespaceFromHeader() throws Exception {
+		TokenValidator validator = validatorReturning(403, "{\"message\":\"403: Forbidden\"}");
+
+		TokenValidation result = validator.validate("  \n" + TOKEN + "\t ");
+
+		assertEquals(TokenValidation.Status.INVALID, result.status());
+		assertEquals("Bot " + TOKEN, receivedAuthorization.get());
+	}
+
+	@Test
+	void doesNotFollowRedirectsToPreventAuthorizationHeaderLeakage() throws Exception {
+		AtomicBoolean redirectedHit = new AtomicBoolean(false);
+		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		int port = server.getAddress().getPort();
+		server.createContext("/users/@me", exchange -> {
+			exchange.getResponseHeaders().add("Location", "http://127.0.0.1:" + port + "/redirected");
+			exchange.sendResponseHeaders(302, -1);
+			exchange.close();
+		});
+		server.createContext("/redirected", exchange -> {
+			redirectedHit.set(true);
+			exchange.sendResponseHeaders(200, -1);
+			exchange.close();
+		});
+		server.start();
+
+		TokenValidator validator = new TokenValidator(new ObjectMapper(),
+			URI.create("http://127.0.0.1:" + port + "/users/@me"));
+
+		TokenValidation result = validator.validate(TOKEN);
+
+		assertEquals(TokenValidation.Status.HTTP_ERROR, result.status());
+		assertEquals("302", result.detail());
+		assertFalse(redirectedHit.get(), "validator must never follow redirects with Bot Authorization header");
+	}
+
+	@Test
+	void handlesBlankIdAndMalformedJsonAsHttpError200() throws Exception {
+		TokenValidation missingId = validatorReturning(200, "{\"username\":\"bot\"}").validate(TOKEN);
+		assertEquals(TokenValidation.Status.HTTP_ERROR, missingId.status());
+		assertEquals("200", missingId.detail());
+
+		stopServer();
+		TokenValidation badJson = validatorReturning(200, "{not-valid-json").validate(TOKEN);
+		assertEquals(TokenValidation.Status.HTTP_ERROR, badJson.status());
+		assertEquals("200", badJson.detail());
+	}
+
+	@Test
+	void resolvesStaticPngAvatarAndDefaultEmbedAvatars() throws Exception {
+		TokenValidation staticAvatar = validatorReturning(200, """
+			{"id":"119876519999999999","username":"dealer","global_name":null,
+			 "avatar":"abcdef123456","bot":true}
+			""").validate(TOKEN);
+		assertTrue(staticAvatar.isValid());
+		assertEquals("dealer", staticAvatar.identity().displayName());
+		assertEquals("https://cdn.discordapp.com/avatars/119876519999999999/abcdef123456.png?size=128",
+			staticAvatar.identity().avatarUrl());
+
+		stopServer();
+		TokenValidation defaultEmbed = validatorReturning(200, """
+			{"id":"119876519999999999","username":"dealer","global_name":null,"avatar":null,"bot":false}
+			""").validate(TOKEN);
+		long expectedIndex = (119876519999999999L >> 22) % 6;
+		assertEquals("https://cdn.discordapp.com/embed/avatars/" + expectedIndex + ".png",
+			defaultEmbed.identity().avatarUrl());
+		assertFalse(defaultEmbed.identity().bot());
+
+		stopServer();
+		TokenValidation nonNumericId = validatorReturning(200, """
+			{"id":"not-a-snowflake","username":"dealer","avatar":null}
+			""").validate(TOKEN);
+		assertEquals("https://cdn.discordapp.com/embed/avatars/0.png", nonNumericId.identity().avatarUrl());
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void restoresInterruptFlagWhenInterruptedDuringRequest() throws Exception {
+		HttpClient mockClient = mock(HttpClient.class);
+		when(mockClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+			.thenThrow(new InterruptedException("interrupted"));
+
+		TokenValidator validator = new TokenValidator(new ObjectMapper(), URI.create("https://127.0.0.1/users/@me"));
+		Field httpField = TokenValidator.class.getDeclaredField("http");
+		httpField.setAccessible(true);
+		httpField.set(validator, mockClient);
+
+		try {
+			TokenValidation result = validator.validate(TOKEN);
+			assertEquals(TokenValidation.Status.NETWORK_ERROR, result.status());
+			assertEquals("interrupted", result.detail());
+			assertTrue(Thread.currentThread().isInterrupted(), "interrupt flag must be preserved");
+		} finally {
+			Thread.interrupted();
+		}
 	}
 }

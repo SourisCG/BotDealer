@@ -16,6 +16,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import jakarta.annotation.PreDestroy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.jvoiceproject.piperjni.PiperJNI;
@@ -46,6 +47,7 @@ public class PiperTtsEngine {
 	private static final Logger log = LoggerFactory.getLogger(PiperTtsEngine.class);
 
 	private static final Duration SYNTHESIS_TIMEOUT = Duration.ofSeconds(90);
+	private static final long OUTPUT_TTL_MILLIS = java.time.Duration.ofHours(24).toMillis();
 	private static final double MIN_SPEED = 0.5;
 	private static final double MAX_SPEED = 2.0;
 
@@ -61,6 +63,7 @@ public class PiperTtsEngine {
 
 	/** Guarded by the worker thread. */
 	private final Map<String, PiperVoice> voices = new HashMap<>();
+	private final AtomicBoolean shutDown = new AtomicBoolean(false);
 	private PiperJNI piper;
 	private boolean initialized;
 	private String unavailableReason = "";
@@ -102,19 +105,29 @@ public class PiperTtsEngine {
 		if (voice == null) {
 			throw new TtsSynthesisException("tts.error.noVoice");
 		}
+		if (shutDown.get()) {
+			throw new TtsSynthesisException("tts.error.shutdown");
+		}
 		ensureInitialized();
 		if (!initialized) {
 			throw new TtsSynthesisException("tts.error.engineUnavailable", unavailableReason);
 		}
 
-		double clamped = Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed <= 0 ? 1.0 : speed));
-		Future<Path> task = worker.submit(() -> render(text, voice, clamped));
+		double requested = Double.isFinite(speed) && speed > 0 ? speed : 1.0;
+		double clamped = Math.max(MIN_SPEED, Math.min(MAX_SPEED, requested));
+		Future<Path> task;
+		try {
+			task = worker.submit(() -> render(text, voice, clamped));
+		} catch (java.util.concurrent.RejectedExecutionException e) {
+			throw new TtsSynthesisException("tts.error.shutdown");
+		}
 		try {
 			return task.get(SYNTHESIS_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
 		} catch (java.util.concurrent.TimeoutException e) {
 			task.cancel(true);
 			throw new TtsSynthesisException("tts.error.timeout");
 		} catch (InterruptedException e) {
+			task.cancel(true);
 			Thread.currentThread().interrupt();
 			throw new TtsSynthesisException("tts.error.interrupted");
 		} catch (java.util.concurrent.ExecutionException e) {
@@ -127,25 +140,52 @@ public class PiperTtsEngine {
 		}
 	}
 
-	/** Releases the native resources; called when the application shuts down. */
+	/** Releases the native resources; safe to call more than once. */
+	@PreDestroy
 	public void shutdown() {
-		worker.submit(() -> {
-			voices.values().forEach(voice -> voice.close());
-			voices.clear();
-			if (piper != null) {
-				piper.terminate();
-				piper.close();
-				piper = null;
-			}
-			initialized = false;
-		});
+		if (!shutDown.compareAndSet(false, true)) {
+			return;
+		}
+		try {
+			worker.submit(this::releaseResources);
+		} catch (java.util.concurrent.RejectedExecutionException e) {
+			log.debug("Speech worker was already stopped");
+		}
 		worker.shutdown();
+	}
+
+	/** Runs on the worker thread. One broken native voice must not leak the engine. */
+	private void releaseResources() {
+		for (PiperVoice voice : voices.values()) {
+			try {
+				voice.close();
+			} catch (RuntimeException e) {
+				log.warn("Could not close a cached voice: {}", e.toString());
+			}
+		}
+		voices.clear();
+		PiperJNI engine = piper;
+		piper = null;
+		initialized = false;
+		unavailableReason = "shutdown";
+		if (engine != null) {
+			try {
+				engine.terminate();
+			} catch (RuntimeException e) {
+				log.warn("Could not terminate Piper: {}", e.toString());
+			}
+			try {
+				engine.close();
+			} catch (RuntimeException e) {
+				log.warn("Could not close Piper: {}", e.toString());
+			}
+		}
 	}
 
 	// ------------------------------------------------------------------ internals
 
 	private void ensureInitialized() {
-		if (initialized || !unavailableReason.isEmpty()) {
+		if (shutDown.get() || initialized || !unavailableReason.isEmpty()) {
 			return;
 		}
 		synchronized (this) {
@@ -169,6 +209,7 @@ public class PiperTtsEngine {
 	/** Runs on the worker thread only. */
 	private Path render(String text, VoiceDescriptor voice, double speed)
 			throws IOException, PiperJNI.NotInitialized {
+		pruneOldOutputs();
 		PiperVoice loaded = loadVoice(voice, speed);
 		short[] samples = piper.textToAudio(loaded, text);
 		if (samples == null || samples.length == 0) {
@@ -199,8 +240,14 @@ public class PiperTtsEngine {
 	 * Piper's way of changing speed. Cached per (voice, speed) so it happens once.
 	 */
 	private Path derivedConfig(VoiceDescriptor voice, double speed) throws IOException {
+		if (!isSafeVoiceId(voice.id())) {
+			throw new TtsSynthesisException("tts.error.invalidVoice");
+		}
 		Files.createDirectories(configCacheDir);
-		Path target = configCacheDir.resolve(voice.id() + "-speed" + speed + ".json");
+		Path target = configCacheDir.resolve(voice.id() + "-speed" + speed + ".json").normalize();
+		if (!target.startsWith(configCacheDir.normalize())) {
+			throw new TtsSynthesisException("tts.error.invalidVoice");
+		}
 		if (Files.isRegularFile(target)) {
 			return target;
 		}
@@ -214,6 +261,39 @@ public class PiperTtsEngine {
 		mapper.writerWithDefaultPrettyPrinter().writeValue(target.toFile(), root);
 		log.debug("Derived a voice config for speed {}: {}", speed, target.getFileName());
 		return target;
+	}
+
+	/** Voice ids become file names, so they must never contain a path separator. */
+	static boolean isSafeVoiceId(String id) {
+		return VoiceIds.isSafe(id);
+	}
+
+	/** Deletes speech files older than a day; they are recreated on demand. */
+	private void pruneOldOutputs() {
+		if (!Files.isDirectory(cacheDir)) {
+			return;
+		}
+		long cutoff = System.currentTimeMillis() - OUTPUT_TTL_MILLIS;
+		try (var files = Files.list(cacheDir)) {
+			files.filter(Files::isRegularFile)
+				.filter(path -> path.getFileName().toString().startsWith("speech-"))
+				.filter(path -> {
+					try {
+						return Files.getLastModifiedTime(path).toMillis() < cutoff;
+					} catch (IOException e) {
+						return false;
+					}
+				})
+				.forEach(path -> {
+					try {
+						Files.deleteIfExists(path);
+					} catch (IOException e) {
+						log.debug("Could not delete old speech file {}", path.getFileName());
+					}
+				});
+		} catch (IOException e) {
+			log.debug("Could not prune the speech cache: {}", e.toString());
+		}
 	}
 
 	/** True when the engine can load this voice (model and config both readable). */

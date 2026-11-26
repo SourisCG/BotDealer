@@ -31,6 +31,7 @@ import souris.botdealer.service.economy.LedgerService;
 import souris.botdealer.service.economy.WalletService;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
+import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiStyles;
 
@@ -40,7 +41,7 @@ import souris.botdealer.ui.UiStyles;
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
-public class WalletsController {
+public class WalletsController implements UiLifecycle {
 
 	private static final DateTimeFormatter WHEN_FORMAT =
 		DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
@@ -87,6 +88,7 @@ public class WalletsController {
 	private final LedgerService ledger;
 	private final AppSettingsService settings;
 	private final UiSelectionModel selection;
+	private final Runnable unsubscribe;
 
 	public WalletsController(I18nService i18n, WalletService wallets, LedgerService ledger,
 			AppSettingsService settings, UiSelectionModel selection, UiEventBus uiEvents) {
@@ -95,11 +97,16 @@ public class WalletsController {
 		this.ledger = ledger;
 		this.settings = settings;
 		this.selection = selection;
-		uiEvents.subscribe(event -> {
+		this.unsubscribe = uiEvents.subscribe(event -> {
 			if (event instanceof UiEvents.EconomyChanged) {
 				refresh();
 			}
 		});
+	}
+
+	@Override
+	public void dispose() {
+		unsubscribe.run();
 	}
 
 	public void initialize() {
@@ -136,7 +143,6 @@ public class WalletsController {
 		refresh();
 	}
 
-	@FXML
 	private void refresh() {
 		selection.selectedGuildId().ifPresentOrElse(guildId -> {
 			walletTable.setItems(FXCollections.observableArrayList(wallets.search(guildId, searchField.getText())));

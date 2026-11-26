@@ -82,7 +82,31 @@ public class EventQueryService {
 
 	@Transactional(readOnly = true)
 	public EventView toView(BetEvent event) {
-		List<BettingMath.Stake> stakes = stakesOf(event.getId());
+		return toView(event, stakesOf(event.getId()));
+	}
+
+	/**
+	 * Builds views for a list of events with one bet query instead of one per event.
+	 */
+	@Transactional(readOnly = true)
+	public List<EventView> viewsOf(List<BetEvent> events) {
+		if (events.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, List<BettingMath.Stake>> stakesByEvent = bets
+			.findByEventIdInOrderByPlacedAtAsc(events.stream().map(event -> event.getId()).toList()).stream()
+			.filter(bet -> bet.getStatus() != BetStatus.REFUNDED)
+			.collect(java.util.stream.Collectors.groupingBy(
+				bet -> bet.getEventId(),
+				java.util.stream.Collectors.mapping(
+					bet -> new BettingMath.Stake(bet.getId(), bet.getOptionId(), bet.getAmount()),
+					java.util.stream.Collectors.toList())));
+		return events.stream()
+			.map(event -> toView(event, stakesByEvent.getOrDefault(event.getId(), List.of())))
+			.toList();
+	}
+
+	private EventView toView(BetEvent event, List<BettingMath.Stake> stakes) {
 		BigDecimal total = BettingMath.totalPool(stakes);
 
 		List<OptionView> optionViews = event.getOptions().stream()

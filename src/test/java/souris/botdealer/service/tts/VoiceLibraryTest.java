@@ -200,6 +200,53 @@ class VoiceLibraryTest {
 			0, 0, "").percent());
 	}
 
+	@Test
+	void rejectsAWrongConfigChecksumAndCleansUpTempDirectory(@TempDir Path tempDir) throws IOException {
+		Path voicesDir = tempDir.resolve("voices");
+		VoiceRegistry registry = registryIn(voicesDir);
+		byte[] model = "valid model".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		byte[] config = CONFIG_JSON.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+		FakeFetcher fetcher = new FakeFetcher();
+		fetcher.resources.put("https://example.test/v.onnx", model);
+		fetcher.resources.put("https://example.test/v.onnx.json", config);
+		VoiceDownloader downloader = new VoiceDownloader(fetcher, registry);
+
+		List<VoiceDownloader.Progress> progress = new ArrayList<>();
+		var installed = downloader.download(voice("https://example.test/v", model.length + config.length,
+			sha256(model), "f".repeat(64)), progress::add);
+
+		assertTrue(installed.isEmpty());
+		assertTrue(progress.stream().anyMatch(p -> p.status() == VoiceDownloader.Progress.Status.VERIFYING));
+		assertTrue(progress.stream().anyMatch(p -> p.status() == VoiceDownloader.Progress.Status.CHECKSUM_MISMATCH));
+		assertFalse(Files.exists(voicesDir.resolve("test-voice.onnx")));
+		assertFalse(Files.exists(voicesDir.resolve("test-voice.onnx.json")));
+		try (var entries = Files.list(voicesDir)) {
+			assertEquals(0, entries.count(), "temp download directory must be removed after mismatch");
+		}
+	}
+
+	@Test
+	void tracksInstalledStatusThroughCatalogLifecycle(@TempDir Path tempDir) throws IOException {
+		Path voicesDir = tempDir.resolve("voices");
+		VoiceRegistry registry = registryIn(voicesDir);
+		byte[] model = "model bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		byte[] config = CONFIG_JSON.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+		FakeFetcher fetcher = new FakeFetcher();
+		fetcher.resources.put("https://example.test/v.onnx", model);
+		fetcher.resources.put("https://example.test/v.onnx.json", config);
+		VoiceDownloader downloader = new VoiceDownloader(fetcher, registry);
+		VoiceCatalog.CatalogVoice entry = voice("https://example.test/v", model.length + config.length,
+			sha256(model), sha256(config));
+
+		assertFalse(downloader.isInstalled(entry));
+		assertTrue(downloader.download(entry, null).isPresent());
+		assertTrue(downloader.isInstalled(entry));
+		assertTrue(registry.delete("test-voice"));
+		assertFalse(downloader.isInstalled(entry));
+	}
+
 	private static String sha256(byte[] bytes) {
 		try {
 			return java.util.HexFormat.of().formatHex(

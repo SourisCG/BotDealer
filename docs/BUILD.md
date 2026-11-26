@@ -12,13 +12,13 @@
 - Platform tools jpackage shells out to:
   - `.rpm` → `rpmbuild` (`sudo dnf install rpm-build`)
   - `.deb` → `fakeroot` + `dpkg-deb` (`sudo apt-get install -y fakeroot`)
-  - `.exe` → WiX Toolset 3.x (`candle.exe`/`light.exe`); preinstalled on GitHub's
-    `windows-latest` runners
+  - `.exe` → WiX Toolset 3.x (`candle.exe`/`light.exe`); install it on the Windows machine
+    that builds the installer
 
 ## Everyday commands
 
 ```bash
-./mvnw verify -Dskip.assets=true   # compile + unit tests (offline)
+./mvnw verify -Dskip.assets=true   # compile + 726 tests (offline, no asset downloads)
 ./mvnw package                     # standalone jar with bundled Piper voices
 ./mvnw javafx:run                  # run the desktop app from sources
 ./packaging/linux/build-appimage.sh   # Linux .AppImage + standalone jar
@@ -95,13 +95,16 @@ encrypted file store.
 | Artifact | Platform |
 |---|---|
 | `BotDealer-<v>.exe` | Windows installer (zero dependencies) |
+| `BotDealer-<v>.rpm` | Fedora / RHEL installer |
+| `BotDealer-<v>.deb` | Debian / Mint / Ubuntu installer |
 | `BotDealer-<v>-x86_64.AppImage` | Linux portable AppImage (zero dependencies) |
+| app-image folder / zip | Portable image with its own runtime |
 | `BotDealer-<v>.jar` | Cross-platform jar with voices embedded (requires Java 25) |
 
-Each platform job also runs the packaged app with `--self-test`, which boots Spring,
-checks the database, the credential backend and the bundled assets, then exits with a
-status code. That catches packaging regressions (like a missing jlink module) before a
-release is published.
+Release builds also run the packaged app with `--self-test`, which boots Spring, checks
+the database, the credential backend and the bundled assets, then exits with a status
+code. That catches packaging regressions (like a missing jlink module) before a release is
+published.
 
 ## Manual verification after UI changes
 

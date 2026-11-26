@@ -3,9 +3,11 @@
  */
 package souris.botdealer.service.music.engine;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import com.sedmelluq.discord.lavaplayer.player.AudioLoadResultHandler;
+import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
 import com.sedmelluq.discord.lavaplayer.track.AudioPlaylist;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import org.slf4j.Logger;
@@ -40,6 +42,10 @@ public class EngineRouter {
 	private final EngineInstaller installer;
 	private final ObjectProvider<DirectLoader> directLoader;
 
+	private static final long STATUS_CACHE_MILLIS = 30_000;
+	private volatile EngineStatus cachedStatus;
+	private volatile long cachedStatusAt;
+
 	public EngineRouter(AppSettingsService settings, StreamResolver ytDlp, EngineInstaller installer,
 			ObjectProvider<DirectLoader> directLoader) {
 		this.settings = settings;
@@ -61,10 +67,20 @@ public class EngineRouter {
 
 	/** Current capabilities, for the Music screen. */
 	public EngineStatus status() {
+		MusicEngine currentMode = mode();
+		EngineStatus cached = cachedStatus;
+		if (cached != null && cached.mode() == currentMode
+				&& System.currentTimeMillis() - cachedStatusAt < STATUS_CACHE_MILLIS) {
+			return cached;
+		}
 		Optional<String> ytDlpVersion = ytDlp.version();
-		return new EngineStatus(mode(), isDirectAvailable(), ytDlpVersion.isPresent(),
+		boolean ytDlpAvailable = ytDlp.isAvailable();
+		EngineStatus fresh = new EngineStatus(currentMode, isDirectAvailable(), ytDlpAvailable,
 			installer.deno().isPresent(), ytDlpVersion.orElse(""),
 			ytDlp.denoVersion().orElse(""), installer.enginesDir());
+		cachedStatus = fresh;
+		cachedStatusAt = System.currentTimeMillis();
+		return fresh;
 	}
 
 	/**
@@ -76,11 +92,41 @@ public class EngineRouter {
 		MusicEngine engine = mode();
 		log.debug("Loading with engine {}: {}", engine, query);
 
-		switch (engine) {
-			case YOUTUBE_DIRECT -> requireDirect().load(query, handler);
-			case YTDLP -> loadViaYtDlp(query, handler, true);
-			case AUTO -> loadWithFallback(query, handler);
+		String directQuery;
+		try {
+			directQuery = validatedDirectQuery(query);
+		} catch (RuntimeException e) {
+			handler.loadFailed(friendly(e));
+			return;
 		}
+
+		switch (engine) {
+			case YOUTUBE_DIRECT -> requireDirect().load(directQuery, handler);
+			case YTDLP -> loadViaYtDlp(query, handler, true);
+			case AUTO -> loadWithFallback(directQuery, handler);
+		}
+	}
+
+	/**
+	 * The in-process source also accepts local files and arbitrary HTTP URLs, which is
+	 * useful for internal stream/download resolution but must never be reachable from a
+	 * user request. URLs and path-like inputs are therefore vetted as YouTube targets.
+	 */
+	private static String validatedDirectQuery(String query) {
+		String trimmed = query == null ? "" : query.strip();
+		String lower = trimmed.toLowerCase(Locale.ROOT);
+		boolean pathLike = trimmed.startsWith("/") || trimmed.startsWith("\\")
+			|| trimmed.startsWith("~") || lower.startsWith("file:")
+			|| trimmed.matches("^[A-Za-z]:[\\\\/].*");
+		if (YtDlpTargets.looksLikeUrl(trimmed) || pathLike) {
+			return YtDlpTargets.normalize(trimmed);
+		}
+		return query;
+	}
+
+	private static FriendlyException friendly(Throwable cause) {
+		String message = cause.getMessage() == null ? "Invalid music request" : cause.getMessage();
+		return new FriendlyException(message, FriendlyException.Severity.COMMON, cause);
 	}
 
 	/** Resolves a stream URL through yt-dlp, for the Music screen's "test engine" action. */
@@ -143,7 +189,15 @@ public class EngineRouter {
 			return;
 		}
 
-		String target = YtDlpTargets.normalize(query);
+		String target;
+		try {
+			target = YtDlpTargets.normalize(query);
+		} catch (RuntimeException e) {
+			// The fallback often runs on a LavaPlayer loader thread; never let a bad
+			// query disappear as an uncaught exception there.
+			handler.loadFailed(friendly(e));
+			return;
+		}
 		Optional<String> streamUrl = ytDlp.resolveStreamUrl(target);
 
 		if (streamUrl.isPresent()) {

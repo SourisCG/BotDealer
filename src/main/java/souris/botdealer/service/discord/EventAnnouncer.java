@@ -4,6 +4,7 @@
 package souris.botdealer.service.discord;
 
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,17 +68,23 @@ public class EventAnnouncer {
 				log.debug("Channel {} is gone; skipping the event card", event.getChannelId());
 				return;
 			}
-			if (event.getMessageId() == null) {
-				channel.sendMessageEmbeds(embed).queue(
-					message -> rememberMessage(eventId, message.getIdLong()),
-					failure -> log.warn("Could not post the event card for #{}: {}", eventId,
-						failure.getMessage()));
-			} else {
-				channel.editMessageEmbedsById(event.getMessageId(), embed).queue(
-					success -> {
-					},
-					failure -> log.warn("Could not refresh the event card for #{}: {}", eventId,
-						failure.getMessage()));
+			try {
+				if (event.getMessageId() == null) {
+					channel.sendMessageEmbeds(embed).queue(
+						message -> rememberMessage(eventId, message.getIdLong()),
+						failure -> log.warn("Could not post the event card for #{}: {}", eventId,
+							failure.getMessage()));
+				} else {
+					channel.editMessageEmbedsById(event.getMessageId(), embed).queue(
+						success -> {
+						},
+						failure -> log.warn("Could not refresh the event card for #{}: {}", eventId,
+							failure.getMessage()));
+				}
+			} catch (RuntimeException e) {
+				// JDA can throw synchronously for permission or size errors; the card is
+				// cosmetic and must never take down the betting operation.
+				log.warn("Could not update the event card for #{}: {}", eventId, e.toString());
 			}
 		});
 	}
@@ -94,15 +101,22 @@ public class EventAnnouncer {
 			}
 			TextChannel channel = jda.getTextChannelById(event.getChannelId());
 			if (channel != null) {
-				channel.sendMessage(text).queue(
-					success -> {
-					},
-					failure -> log.warn("Could not announce the result of #{}", eventId));
+				String safeText = text.length() <= Message.MAX_CONTENT_LENGTH
+					? text
+					: text.substring(0, Message.MAX_CONTENT_LENGTH - 1) + "\u2026";
+				try {
+					channel.sendMessage(safeText).queue(
+						success -> {
+						},
+						failure -> log.warn("Could not announce the result of #{}", eventId));
+				} catch (RuntimeException e) {
+					log.warn("Could not announce the result of #{}: {}", eventId, e.toString());
+				}
 			}
 		});
 	}
 
-	private void rememberMessage(long eventId, long messageId) {
+	private synchronized void rememberMessage(long eventId, long messageId) {
 		events.findById(eventId).ifPresent(event -> {
 			BetEvent stored = event;
 			stored.setMessageId(messageId);

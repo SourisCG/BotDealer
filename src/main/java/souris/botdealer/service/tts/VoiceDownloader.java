@@ -73,8 +73,19 @@ public class VoiceDownloader {
 	 * @return the installed voice, or empty when the download failed or was cancelled
 	 */
 	public Optional<VoiceDescriptor> download(VoiceCatalog.CatalogVoice voice, Consumer<Progress> onProgress) {
+		if (voice == null || voice.id() == null) {
+			return Optional.empty();
+		}
+		if (!VoiceIds.isSafe(voice.id())) {
+			log.warn("Refusing unsafe voice id: {}", voice.id());
+			report(onProgress, voice, Progress.Status.FAILED, 0, voice.sizeBytes(), "invalid-id");
+			return Optional.empty();
+		}
 		AtomicBoolean cancelled = new AtomicBoolean(false);
-		cancellations.put(voice.id(), cancelled);
+		if (cancellations.putIfAbsent(voice.id(), cancelled) != null) {
+			report(onProgress, voice, Progress.Status.FAILED, 0, voice.sizeBytes(), "already-downloading");
+			return Optional.empty();
+		}
 		Path target = registry.voicesDir().resolve(voice.id());
 		Path tempDir = null;
 		try {
@@ -115,13 +126,16 @@ public class VoiceDownloader {
 			report(onProgress, voice, Progress.Status.FAILED, 0, voice.sizeBytes(), e.getClass().getSimpleName());
 			return Optional.empty();
 		} finally {
-			cancellations.remove(voice.id());
+			cancellations.remove(voice.id(), cancelled);
 			deleteQuietly(tempDir);
 		}
 	}
 
 	/** Asks a running download to stop; it is checked between the two files. */
 	public void cancel(String voiceId) {
+		if (voiceId == null) {
+			return;
+		}
 		AtomicBoolean flag = cancellations.get(voiceId);
 		if (flag != null) {
 			flag.set(true);
@@ -129,12 +143,12 @@ public class VoiceDownloader {
 	}
 
 	public boolean isDownloading(String voiceId) {
-		return cancellations.containsKey(voiceId);
+		return voiceId != null && cancellations.containsKey(voiceId);
 	}
 
 	/** True when the voice is already installed. */
 	public boolean isInstalled(VoiceCatalog.CatalogVoice voice) {
-		return registry.find(voice.id()).isPresent();
+		return voice != null && registry.find(voice.id()).isPresent();
 	}
 
 	// ------------------------------------------------------------------ helpers
@@ -143,9 +157,15 @@ public class VoiceDownloader {
 	 * @return the failure status when the download must be rejected, empty when it is fine
 	 */
 	private static Optional<Progress.Status> verify(VoiceCatalog.CatalogVoice voice, Path model, Path config) {
-		long actualSize = sizeOf(model) + sizeOf(config);
-		// The catalog records an approximate size, so allow a generous margin but still
-		// catch a truncated or HTML-error download.
+		long modelSize = sizeOf(model);
+		long configSize = sizeOf(config);
+		long actualSize = modelSize + configSize;
+		// An empty file is never a valid model or config. The catalog records an
+		// approximate size, so allow a generous margin but still catch a truncated or
+		// HTML-error download.
+		if (modelSize <= 0 || configSize <= 0) {
+			return Optional.of(Progress.Status.SIZE_MISMATCH);
+		}
 		if (voice.sizeBytes() > 0 && actualSize < voice.sizeBytes() / 2) {
 			return Optional.of(Progress.Status.SIZE_MISMATCH);
 		}

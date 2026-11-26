@@ -10,7 +10,6 @@
 | Secret | Where it lives | Never |
 |---|---|---|
 | Discord bot token | OS keychain, or `<dataDir>/secrets/discord_token.enc` (AES-256-GCM) | in the database, in `application.properties`, in logs, in config exports |
-| YouTube OAuth refresh token | same credential store | same |
 
 `<dataDir>` is `%APPDATA%\BotDealer` on Windows and `~/.local/share/BotDealer` on Linux.
 The application database (H2) holds only game data: wallets, events, bets and settings.
@@ -60,6 +59,14 @@ Administrator, the guild owner, or the admin role configured for that guild. The
 running BotDealer is deliberately **not** special-cased: installing the bot on someone
 else's server must not let its operator hand out that server's currency.
 
+`/tts on`, `/tts off` and `/tts voice` change global speech settings, so they use the same
+manager check. Reading the chat aloud only happens in the bot's voice channel, and only for
+messages from members in that channel.
+
+Voice identifiers from the catalog and from disk are validated before they become file
+names; a voice id containing `..`, `/` or `\` is rejected. TTS WAVs are pruned after a day
+and the media cache is bounded.
+
 ## Network activity
 
 | What | When | Notes |
@@ -68,7 +75,6 @@ else's server must not let its operator hand out that server's currency.
 | YouTube / googlevideo | while music plays | through LavaPlayer's in-process source manager |
 | `huggingface.co` | only when a voice is downloaded | URL comes from the curated catalog inside the app |
 | `github.com` | engine updates, and yt-dlp's challenge solver | checksums verified before replacing a binary |
-| Google device flow | only when linking a YouTube account | official flow; BotDealer only ever sees the refresh token |
 
 ### About yt-dlp's JavaScript solver
 

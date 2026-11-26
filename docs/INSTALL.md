@@ -45,13 +45,16 @@ rm -rf ~/.local/share/BotDealer  # optional
 
 ## No installation (portable)
 
-Download `BotDealer-<version>-linux-app-image.tar.gz` (or the Windows `.zip`) and unpack
+Download `BotDealer-<version>-x86_64.AppImage` (or the Windows app-image `.zip`) and put
 it anywhere, including a USB stick:
 
 ```bash
-tar -xzf BotDealer-<version>-linux-app-image.tar.gz
-./BotDealer/bin/BotDealer
+chmod +x BotDealer-<version>-x86_64.AppImage
+./BotDealer-<version>-x86_64.AppImage
 ```
+
+If you use the app-image folder instead, run `BotDealer/bin/BotDealer` from the unpacked
+folder.
 
 A portable copy keeps its data in the same user folder as an installed one, so the two
 share settings and wallets. To keep them apart, launch the portable copy with a different
@@ -83,8 +86,8 @@ speech does too, as long as the platform is supported by the bundled natives.
 | `config/` | Optional overrides: drop an `application.properties` here |
 | `logs/` | Rotating logs, with token-shaped text redacted |
 | `secrets/` | Only if no OS keychain is available: AES-256-GCM encrypted credentials |
-| `voices/` | Piper voices (three ship with the installer) |
-| `engines/` | yt-dlp and Deno, seeded from the installer and self-updating |
+| `voices/` | Piper voices (two ship with the installer) |
+| `engines/` | yt-dlp and Deno, seeded from the installer and updatable from the Music screen |
 | `cache/` | Downloaded audio and synthesized speech |
 
 ## Starting over
@@ -95,5 +98,5 @@ downloaded voice, then restarts BotDealer as if it were the first time. There is
 ## Updating
 
 Install the newer package over the old one; your data is untouched. Portable copies just
-need to be unpacked again, and the app checks the releases page so you know when a new
-version exists.
+need to be replaced with the newer file. BotDealer does not poll the releases page in the
+background; check the repository's releases when you want to upgrade.

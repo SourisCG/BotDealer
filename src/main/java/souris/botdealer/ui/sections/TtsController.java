@@ -37,6 +37,7 @@ import souris.botdealer.service.tts.VoiceDownloader;
 import souris.botdealer.service.tts.VoiceRegistry;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
+import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiUtils;
 
@@ -49,7 +50,7 @@ import souris.botdealer.ui.UiUtils;
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
-public class TtsController {
+public class TtsController implements UiLifecycle {
 
 	private static final Logger log = LoggerFactory.getLogger(TtsController.class);
 
@@ -128,6 +129,7 @@ public class TtsController {
 	private final PiperTtsEngine engine;
 	private final AppSettingsService settings;
 	private final UiSelectionModel selection;
+	private final Runnable unsubscribe;
 
 	public TtsController(I18nService i18n, VoiceRegistry voices, VoiceCatalog catalog,
 			VoiceDownloader downloader, TtsService tts, PiperTtsEngine engine,
@@ -140,11 +142,16 @@ public class TtsController {
 		this.engine = engine;
 		this.settings = settings;
 		this.selection = selection;
-		uiEvents.subscribe(event -> {
+		this.unsubscribe = uiEvents.subscribe(event -> {
 			if (event instanceof TtsEvents) {
 				refresh();
 			}
 		});
+	}
+
+	@Override
+	public void dispose() {
+		unsubscribe.run();
 	}
 
 	public void initialize() {
@@ -272,16 +279,21 @@ public class TtsController {
 			statusLabel.setText(i18n.get("tts.error.selectVoice"));
 			return;
 		}
-		try {
-			Path produced = tts.synthesizeToFile(testField.getText(), row.voice());
-			Path target = voices.voicesDir().resolve("export.wav");
-			Files.createDirectories(target.getParent());
-			Files.copy(produced, target, StandardCopyOption.REPLACE_EXISTING);
-			statusLabel.setText(i18n.get("tts.exported", target.toString()));
-		} catch (Exception e) {
-			log.warn("WAV export failed: {}", e.toString());
-			statusLabel.setText(i18n.get("tts.error.export"));
-		}
+		String text = testField.getText();
+		statusLabel.setText(i18n.get("tts.exporting"));
+		// Synthesis can take up to 90 seconds; never freeze the JavaFX thread for it.
+		Thread.ofVirtual().name("tts-export").start(() -> {
+			try {
+				Path produced = tts.synthesizeToFile(text, row.voice());
+				Path target = voices.voicesDir().resolve("export.wav");
+				Files.createDirectories(target.getParent());
+				Files.copy(produced, target, StandardCopyOption.REPLACE_EXISTING);
+				Platform.runLater(() -> statusLabel.setText(i18n.get("tts.exported", target.toString())));
+			} catch (Exception e) {
+				log.warn("WAV export failed: {}", e.toString());
+				Platform.runLater(() -> statusLabel.setText(i18n.get("tts.error.export")));
+			}
+		});
 	}
 
 	@FXML

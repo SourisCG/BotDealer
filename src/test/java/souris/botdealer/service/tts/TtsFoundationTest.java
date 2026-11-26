@@ -256,4 +256,85 @@ class TtsFoundationTest {
 		assertTrue(engine.cacheDirectory().isPresent());
 		engine.shutdown();
 	}
+
+	@Test
+	void wavWriterRejectsNullSamplesAndNegativeSampleRate(@TempDir Path tempDir) {
+		assertThrows(IOException.class, () -> WavWriter.writeMono16(tempDir.resolve("null.wav"), null, 22050));
+		assertThrows(IOException.class, () -> WavWriter.writeMono16(tempDir.resolve("neg.wav"), new short[] {1, 2}, -1));
+		assertEquals(0L, WavWriter.durationMillis(100, 0));
+		assertEquals(0L, WavWriter.durationMillis(100, -22050));
+	}
+
+	@Test
+	void wavWriterEncodesSampleExtremesAndHeaderFields(@TempDir Path tempDir) throws IOException {
+		Path file = tempDir.resolve("nested/extremes.wav");
+		short[] samples = {Short.MIN_VALUE, -1, 0, 1, Short.MAX_VALUE};
+
+		WavWriter.writeMono16(file, samples, 16000);
+
+		byte[] bytes = Files.readAllBytes(file);
+		assertEquals(44 + samples.length * 2, bytes.length);
+		int chunkSize = leInt(bytes, 4);
+		int channels = leShort(bytes, 22);
+		int sampleRate = leInt(bytes, 24);
+		int byteRate = leInt(bytes, 28);
+		int blockAlign = leShort(bytes, 32);
+		int bitsPerSample = leShort(bytes, 34);
+		int dataSize = leInt(bytes, 40);
+
+		assertEquals(36 + samples.length * 2, chunkSize);
+		assertEquals(1, channels);
+		assertEquals(16000, sampleRate);
+		assertEquals(32000, byteRate);
+		assertEquals(2, blockAlign);
+		assertEquals(16, bitsPerSample);
+		assertEquals(samples.length * 2, dataSize);
+
+		for (int i = 0; i < samples.length; i++) {
+			short decoded = (short) ((bytes[44 + i * 2] & 0xFF) | (bytes[44 + i * 2 + 1] << 8));
+			assertEquals(samples[i], decoded);
+		}
+	}
+
+	@Test
+	void synthesisExceptionDefensivelyCopiesArgumentsAndPreservesCause() {
+		Throwable cause = new IllegalStateException("boom");
+		Object[] args = {"a", 42};
+		TtsSynthesisException ex = new TtsSynthesisException("tts.error.failed", cause, args);
+		args[0] = "mutated";
+
+		assertEquals("tts.error.failed", ex.messageKey());
+		assertEquals("tts.error.failed", ex.getMessage());
+		assertEquals(cause, ex.getCause());
+		assertEquals("a", ex.arguments()[0]);
+		assertEquals(42, ex.arguments()[1]);
+		ex.arguments()[0] = "changed";
+		assertEquals("a", ex.arguments()[0]);
+	}
+
+	@Test
+	void ttsEventsExposeRecordComponents() {
+		TtsEvents.SpeechQueued queued = new TtsEvents.SpeechQueued(10L, "hola", 1250L);
+		assertEquals(10L, queued.guildId());
+		assertEquals("hola", queued.text());
+		assertEquals(1250L, queued.durationMillis());
+
+		TtsEvents.SpeechFailed failed = new TtsEvents.SpeechFailed(20L, "tts.error.timeout", "detail");
+		assertEquals(20L, failed.guildId());
+		assertEquals("tts.error.timeout", failed.messageKey());
+		assertEquals("detail", failed.detail());
+
+		assertEquals(new TtsEvents.VoicesChanged(), new TtsEvents.VoicesChanged());
+	}
+
+	private static int leInt(byte[] bytes, int offset) {
+		return (bytes[offset] & 0xFF)
+			| ((bytes[offset + 1] & 0xFF) << 8)
+			| ((bytes[offset + 2] & 0xFF) << 16)
+			| ((bytes[offset + 3] & 0xFF) << 24);
+	}
+
+	private static int leShort(byte[] bytes, int offset) {
+		return (bytes[offset] & 0xFF) | ((bytes[offset + 1] & 0xFF) << 8);
+	}
 }

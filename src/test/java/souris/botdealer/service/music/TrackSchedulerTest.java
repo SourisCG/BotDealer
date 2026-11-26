@@ -4,10 +4,13 @@
 package souris.botdealer.service.music;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayer;
+import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrackEndReason;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrackInfo;
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -328,5 +332,199 @@ class TrackSchedulerTest {
 
 		assertTrue(scheduler.enqueue(track));
 		verify(player).playTrack(any(AudioTrack.class));
+	}
+
+	@Test
+	void enqueuePublishesZeroPositionWhenStartingImmediatelyAndOneBasedWhenQueued() {
+		AudioTrack first = track("first");
+		assertTrue(scheduler.enqueue(first));
+
+		playing("first");
+		AudioTrack second = track("second");
+		assertTrue(scheduler.enqueue(second));
+
+		List<MusicEvents.TrackQueued> queuedEvents = events.stream()
+			.filter(MusicEvents.TrackQueued.class::isInstance)
+			.map(MusicEvents.TrackQueued.class::cast)
+			.toList();
+		assertEquals(2, queuedEvents.size());
+		assertEquals(0, queuedEvents.get(0).position());
+		assertEquals("first", queuedEvents.get(0).title());
+		assertEquals(1, queuedEvents.get(1).position());
+		assertEquals("second", queuedEvents.get(1).title());
+	}
+
+	@Test
+	void clearWithoutStoppingKeepsCurrentTrackRunningAndEmitsQueueChanged() {
+		playing("playing");
+		scheduler.enqueue(track("a"));
+		scheduler.enqueue(track("b"));
+		events.clear();
+
+		scheduler.clear(false);
+
+		assertTrue(scheduler.isEmpty());
+		verify(player, never()).stopTrack();
+		assertTrue(events.contains(new MusicEvents.QueueChanged(GUILD, 0)));
+	}
+
+	@Test
+	void removeAtHandlesNegativePositionsMiddleAndTailAndEmitsQueueSize() {
+		playing("playing");
+		scheduler.enqueue(track("a"));
+		scheduler.enqueue(track("b"));
+		scheduler.enqueue(track("c"));
+		events.clear();
+
+		assertFalse(scheduler.removeAt(-1));
+		assertTrue(scheduler.removeAt(2));
+		assertEquals(List.of("a", "c"), scheduler.snapshot().stream().map(t -> t.getInfo().title).toList());
+		assertTrue(events.contains(new MusicEvents.QueueChanged(GUILD, 2)));
+
+		assertTrue(scheduler.removeAt(2));
+		assertEquals(List.of("a"), scheduler.snapshot().stream().map(t -> t.getInfo().title).toList());
+	}
+
+	@Test
+	void setRepeatNullFallsBackToOffAndEmitsPlaybackModeChanged() {
+		scheduler.setRepeat(RepeatMode.QUEUE);
+		scheduler.setRepeat(null);
+
+		assertEquals(RepeatMode.OFF, scheduler.repeat());
+		assertEquals(new MusicEvents.PlaybackModeChanged(GUILD, RepeatMode.OFF, false, 100),
+			events.getLast());
+	}
+
+	@Test
+	void setVolumeClampsAndEmitsModeEvent() {
+		when(player.getVolume()).thenReturn(200);
+		scheduler.setVolume(999);
+		verify(player).setVolume(200);
+		assertEquals(200, scheduler.volume());
+		assertEquals(new MusicEvents.PlaybackModeChanged(GUILD, RepeatMode.OFF, false, 200),
+			events.getLast());
+
+		when(player.getVolume()).thenReturn(0);
+		scheduler.setVolume(-50);
+		verify(player).setVolume(0);
+		assertEquals(0, scheduler.volume());
+	}
+
+	@Test
+	void replacedTrackDoesNotAdvanceEvenUnderRepeatModes() {
+		AudioTrack queued = track("queued");
+		playing("playing");
+		scheduler.enqueue(queued);
+
+		for (RepeatMode mode : RepeatMode.values()) {
+			scheduler.setRepeat(mode);
+			scheduler.onTrackEnd(player, track("playing"), AudioTrackEndReason.REPLACED);
+		}
+
+		verify(player, never()).playTrack(queued);
+		assertEquals(1, scheduler.size());
+	}
+
+	@Test
+	void repeatQueueWithEmptyQueueReplaysFinishedTrack() {
+		AudioTrack finished = track("solo");
+		scheduler.setRepeat(RepeatMode.QUEUE);
+
+		scheduler.onTrackEnd(player, finished, AudioTrackEndReason.FINISHED);
+
+		verify(finished).makeClone();
+		verify(player).playTrack(finished);
+		assertTrue(scheduler.isEmpty());
+	}
+
+	@Test
+	void loadFailedAdvancesWhenNotRepeatingTrackAndDoesNotRequeueInQueueMode() {
+		AudioTrack failed = track("bad");
+		AudioTrack queued = track("next");
+		playing("bad");
+		scheduler.enqueue(queued);
+		scheduler.setRepeat(RepeatMode.QUEUE);
+
+		scheduler.onTrackEnd(player, failed, AudioTrackEndReason.LOAD_FAILED);
+
+		verify(failed, never()).makeClone();
+		verify(player).playTrack(queued);
+		assertTrue(scheduler.isEmpty());
+	}
+
+	@Test
+	void onTrackExceptionWithNullMessageEmitsEmptyDetail() {
+		scheduler.onTrackException(player, track("bad"),
+			new FriendlyException(null, FriendlyException.Severity.FAULT, new RuntimeException()));
+
+		MusicEvents.PlaybackFailed failed = events.stream()
+			.filter(MusicEvents.PlaybackFailed.class::isInstance)
+			.map(MusicEvents.PlaybackFailed.class::cast)
+			.findFirst()
+			.orElseThrow();
+		assertEquals("music.error.playbackFailed", failed.messageKey());
+		assertEquals("", failed.detail());
+		verify(player).stopTrack();
+	}
+
+	@Test
+	void onTrackStuckEmitsStuckKeyAndStopsWhenQueueEmpty() {
+		scheduler.onTrackStuck(player, track("stuck"), 5_000L);
+
+		MusicEvents.PlaybackFailed failed = events.stream()
+			.filter(MusicEvents.PlaybackFailed.class::isInstance)
+			.map(MusicEvents.PlaybackFailed.class::cast)
+			.findFirst()
+			.orElseThrow();
+		assertEquals("music.error.trackStuck", failed.messageKey());
+		verify(player).stopTrack();
+	}
+
+	/** BUG-MUSIC-01: Enabling shuffle must randomize playback order instead of playing strictly FIFO. */
+	@Test
+	void shuffleModeRandomizesNextTrackOrder() {
+		TrackScheduler large = new TrackScheduler(GUILD, player, 30, events::add);
+		playing("current");
+		List<String> insertionOrder = new ArrayList<>();
+		for (int i = 0; i < 20; i++) {
+			String title = "track-" + i;
+			insertionOrder.add(title);
+			assertTrue(large.enqueue(track(title)));
+		}
+
+		large.setShuffle(true);
+		assertTrue(large.shuffle());
+
+		List<AudioTrack> played = new ArrayList<>();
+		org.mockito.Mockito.doAnswer(invocation -> {
+			played.add(invocation.getArgument(0));
+			return null;
+		}).when(player).playTrack(any(AudioTrack.class));
+
+		for (int i = 0; i < 20; i++) {
+			large.next();
+		}
+
+		List<String> playedTitles = played.stream().map(t -> t.getInfo().title).toList();
+		assertEquals(new HashSet<>(insertionOrder), Set.copyOf(playedTitles));
+		assertEquals(20, playedTitles.size());
+		assertNotEquals(insertionOrder, playedTitles,
+			"shuffle mode must not deterministically play 20 queued tracks in strict FIFO order");
+	}
+
+	/**
+	 * BUG-MUSIC-02: If the player is idle (no playing track) after stop/skip left isPaused()==true,
+	 * enqueue() must still start playback rather than stranding the track in the queue forever.
+	 */
+	@Test
+	void enqueueStartsPlaybackImmediatelyWhenNoTrackIsPlayingEvenIfPlayerWasPaused() {
+		AudioTrack track = track("after-stop");
+		when(player.getPlayingTrack()).thenReturn(null);
+		when(player.isPaused()).thenReturn(true);
+
+		assertTrue(scheduler.enqueue(track));
+
+		verify(player).playTrack(track);
+		assertEquals(0, scheduler.size());
 	}
 }

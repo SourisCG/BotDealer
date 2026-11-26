@@ -39,6 +39,13 @@ final class HelpEmbed {
 			DiscordMessages.CMD_EVENT_SETTLE, DiscordMessages.CMD_EVENT_CANCEL,
 			DiscordMessages.CMD_ECONOMY_GIVE, DiscordMessages.CMD_ECONOMY_REMOVE,
 			DiscordMessages.CMD_ECONOMY_SET), false);
+		embed.addField(slash("play") + " · " + slash("queue"), bullet(i18n, locale,
+			DiscordMessages.CMD_PLAY, DiscordMessages.CMD_PAUSE, DiscordMessages.CMD_SKIP,
+			DiscordMessages.CMD_QUEUE, DiscordMessages.CMD_LOOP, DiscordMessages.CMD_SHUFFLE,
+			DiscordMessages.CMD_DISCONNECT), false);
+		embed.addField(slash("tts"), bullet(i18n, locale,
+			DiscordMessages.CMD_TTS_SAY, DiscordMessages.CMD_TTS_VOICE, DiscordMessages.CMD_TTS_ON,
+			DiscordMessages.CMD_TTS_OFF, DiscordMessages.CMD_TTS_STATUS), false);
 		return embed.build();
 	}
 

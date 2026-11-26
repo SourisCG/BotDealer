@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import souris.botdealer.domain.LedgerEntry;
 
+/** Immutable money-movement history, newest first. */
 public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> {
 
 	List<LedgerEntry> findByGuildIdAndUserIdOrderByCreatedAtDescIdDesc(long guildId, long userId, Pageable page);

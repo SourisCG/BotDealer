@@ -43,6 +43,7 @@ import souris.botdealer.service.music.engine.EngineStatus;
 import souris.botdealer.service.music.engine.EngineUpdater;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
+import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiUtils;
 
@@ -54,7 +55,7 @@ import souris.botdealer.ui.UiUtils;
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
-public class MusicController {
+public class MusicController implements UiLifecycle {
 
 	private static final Logger log = LoggerFactory.getLogger(MusicController.class);
 
@@ -155,6 +156,7 @@ public class MusicController {
 	private final DiscordBotService bot;
 	private final AppSettingsService settings;
 	private final UiSelectionModel selection;
+	private final Runnable unsubscribe;
 
 	private Timeline ticker;
 
@@ -170,11 +172,20 @@ public class MusicController {
 		this.bot = bot;
 		this.settings = settings;
 		this.selection = selection;
-		uiEvents.subscribe(event -> {
+		this.unsubscribe = uiEvents.subscribe(event -> {
 			if (event instanceof MusicEvents) {
 				refresh();
 			}
 		});
+	}
+
+	@Override
+	public void dispose() {
+		unsubscribe.run();
+		if (ticker != null) {
+			ticker.stop();
+			ticker = null;
+		}
 	}
 
 	public void initialize() {

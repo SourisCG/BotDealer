@@ -1,9 +1,9 @@
 # Text to speech
 
-> 🇪🇸 **Resumen:** la voz funciona sin conexión con Piper, incluido en la app. Hay tres
+> 🇪🇸 **Resumen:** la voz funciona sin conexión con Piper, incluido en la app. Hay dos
 > voces instaladas (español e inglés) y podés descargar más. La lectura en voz alta lee
 > solo el chat del canal de voz donde está el bot, y necesita el intent privilegiado de
-> contenido de mensajes.
+> contenido de mensajes. Cambiar la voz o activar la lectura requiere Manage Server.
 
 ## How it works
 
@@ -18,9 +18,9 @@ music share one queue and the music ducks while the bot talks.
 
 | | |
 |---|---|
-| Bundled | `es_ES-sharvard-medium` (Spanish, two voices), `en_US-lessac-medium`, `en_US-libritts_r-medium` (English, many voices) |
-| Downloadable | Spanish (Mexico), British English, German, and more from the built-in catalog |
-| Size | 60–80 MB each |
+| Bundled | `es_MX-claude-high` (Spanish, high quality) and `en_US-amy-medium` (English, medium) |
+| Downloadable | Castilian Spanish, British English, German, and more from the built-in catalog |
+| Size | 60–80 MB each (~126 MB for the two bundled voices) |
 
 **Text to speech → More voices** downloads with a progress bar. Every download is verified
 by size, and by SHA-256 where the catalog records one, before it is published into your
@@ -53,7 +53,8 @@ slider in **Text to speech → Speech settings**; it applies to the next utteran
 ## Read-aloud
 
 When enabled, the bot reads messages written in **the text chat of the voice channel it is
-in**, and only from members who are in that channel.
+in**, and only from members who are in that channel. `/tts on`, `/tts off` and
+`/tts voice` change global settings and require Manage Server or Administrator.
 
 This is deliberately narrow: a bot that reads every channel of a server is unbearable, and
 this rule is easy to explain. Everything else goes through `/tts say`.

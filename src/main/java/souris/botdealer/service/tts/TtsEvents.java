@@ -3,21 +3,23 @@
  */
 package souris.botdealer.service.tts;
 
-/** Speech state the UI reacts to. */
-public final class TtsEvents {
-
-	private TtsEvents() {
-	}
+/**
+ * Speech state the UI reacts to.
+ *
+ * <p>Marker interface: the nested records are the actual events, so a listener can filter
+ * with one {@code instanceof TtsEvents} check.</p>
+ */
+public interface TtsEvents {
 
 	/** A phrase was synthesized and queued; {@code durationMillis} drives the duck restore. */
-	public record SpeechQueued(long guildId, String text, long durationMillis) {
+	public record SpeechQueued(long guildId, String text, long durationMillis) implements TtsEvents {
 	}
 
 	/** Speech could not be produced; {@code messageKey} is an i18n key. */
-	public record SpeechFailed(long guildId, String messageKey, String detail) {
+	public record SpeechFailed(long guildId, String messageKey, String detail) implements TtsEvents {
 	}
 
 	/** The installed voice list changed (download, delete, rescan). */
-	public record VoicesChanged() {
+	public record VoicesChanged() implements TtsEvents {
 	}
 }

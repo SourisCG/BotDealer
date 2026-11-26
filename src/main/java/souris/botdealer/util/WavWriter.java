@@ -43,7 +43,7 @@ public final class WavWriter {
 			data[index * 2 + 1] = (byte) ((samples[index] >> 8) & 0xFF);
 		}
 
-		int byteRate = sampleRate * CHANNELS * BITS_PER_SAMPLE / 8;
+		int byteRate = Math.toIntExact((long) sampleRate * CHANNELS * BITS_PER_SAMPLE / 8);
 		int blockAlign = CHANNELS * BITS_PER_SAMPLE / 8;
 
 		try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(file)))) {

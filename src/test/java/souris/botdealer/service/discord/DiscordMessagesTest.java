@@ -10,11 +10,14 @@ import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
+import souris.botdealer.i18n.I18nService;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -81,6 +84,39 @@ class DiscordMessagesTest {
 			assertTrue(key.startsWith("discord.") || key.startsWith("bot.") || key.startsWith("bet.")
 					|| key.startsWith("event.") || key.startsWith("ledger."),
 				"unexpected namespace for key " + key);
+		}
+	}
+
+	@Test
+	void everyDeclaredKeyFormatsCleanlyInEnglishAndSpanish() throws Exception {
+		I18nService i18n = new I18nService();
+		for (Locale locale : List.of(I18nService.ENGLISH, I18nService.SPANISH)) {
+			for (String key : declaredKeys()) {
+				String rendered = i18n.get(locale, key, "0", "1", "2", "3");
+				assertFalse(rendered.isBlank(), "blank message for " + locale + ":" + key);
+				assertFalse(rendered.equals("!" + key + "!"), "missing translation for " + locale + ":" + key);
+			}
+		}
+	}
+
+	@Test
+	void commandAndOptionDescriptionsFitDiscordLimitsInBothLanguages() throws Exception {
+		I18nService i18n = new I18nService();
+		for (Field field : DiscordMessages.class.getDeclaredFields()) {
+			if (!Modifier.isStatic(field.getModifiers()) || field.getType() != String.class) {
+				continue;
+			}
+			String name = field.getName();
+			if (!name.startsWith("CMD_") && !name.startsWith("OPT_")) {
+				continue;
+			}
+			String key = (String) field.get(null);
+			for (Locale locale : List.of(I18nService.ENGLISH, I18nService.SPANISH)) {
+				String text = i18n.get(locale, key);
+				assertFalse(text.isBlank(), "blank description for " + key);
+				assertTrue(text.length() <= 100,
+					"description exceeds Discord 100-char limit for " + locale + ":" + key + " (" + text.length() + ")");
+			}
 		}
 	}
 }

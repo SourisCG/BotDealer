@@ -5,9 +5,17 @@ package souris.botdealer.security;
 
 import souris.botdealer.TestTokens;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,12 +84,10 @@ class SecretServiceTest {
 	@Test
 	void resetDeletesEveryCredential() {
 		service.set(SecretKey.DISCORD_TOKEN, token);
-		service.set(SecretKey.YOUTUBE_OAUTH_REFRESH_TOKEN, "refresh-value");
 
 		service.removeAll();
 
 		assertFalse(service.isSet(SecretKey.DISCORD_TOKEN));
-		assertFalse(service.isSet(SecretKey.YOUTUBE_OAUTH_REFRESH_TOKEN));
 		assertTrue(store.values.isEmpty());
 	}
 
@@ -90,6 +96,82 @@ class SecretServiceTest {
 		store.failReads = true;
 
 		assertTrue(service.get(SecretKey.DISCORD_TOKEN).isEmpty());
+		assertEquals("", service.masked(SecretKey.DISCORD_TOKEN));
+		assertFalse(service.isSet(SecretKey.DISCORD_TOKEN));
+	}
+
+	@Test
+	void rejectsNullSecretsWithoutWriting() {
+		assertThrows(IllegalArgumentException.class, () -> service.set(SecretKey.DISCORD_TOKEN, null));
+		assertEquals(0, store.writes);
+	}
+
+	@Test
+	void removeClearsBothCacheAndStoreAndDoesNotCacheEmptyReads() {
+		assertTrue(service.get(SecretKey.DISCORD_TOKEN).isEmpty());
+		assertTrue(service.get(SecretKey.DISCORD_TOKEN).isEmpty());
+		assertEquals(2, store.reads, "empty reads must not be cached");
+
+		service.set(SecretKey.DISCORD_TOKEN, token);
+		assertTrue(service.isSet(SecretKey.DISCORD_TOKEN));
+
+		service.remove(SecretKey.DISCORD_TOKEN);
+		assertFalse(service.isSet(SecretKey.DISCORD_TOKEN));
+		assertTrue(store.values.isEmpty());
+	}
+
+	@Test
+	void doesNotUpdateCacheWhenBackingStoreWriteFails() {
+		service.set(SecretKey.DISCORD_TOKEN, token);
+		store.failWrites = true;
+
+		assertThrows(SecretStoreException.class,
+			() -> service.set(SecretKey.DISCORD_TOKEN, TestTokens.FAKE_ALTERNATE));
+
+		assertEquals(token, service.get(SecretKey.DISCORD_TOKEN).orElseThrow());
+	}
+
+	@Test
+	void concurrentOperationsMaintainConsistentState() throws Exception {
+		String alt = TestTokens.FAKE_ALTERNATE;
+		Set<String> validSecrets = Set.of(token, alt);
+		int threads = 6;
+		int iterations = 40;
+		CyclicBarrier barrier = new CyclicBarrier(threads);
+		ExecutorService pool = Executors.newFixedThreadPool(threads);
+		try {
+			List<Callable<Void>> tasks = new ArrayList<>();
+			for (int t = 0; t < threads; t++) {
+				int id = t;
+				tasks.add(() -> {
+					barrier.await();
+					for (int i = 0; i < iterations; i++) {
+						switch (id % 3) {
+							case 0 -> service.set(SecretKey.DISCORD_TOKEN, (i % 2 == 0) ? token : alt);
+							case 1 -> {
+								Optional<String> got = service.get(SecretKey.DISCORD_TOKEN);
+								got.ifPresent(v -> assertTrue(validSecrets.contains(v)));
+								String masked = service.masked(SecretKey.DISCORD_TOKEN);
+								assertTrue(masked.isEmpty() || masked.startsWith("\u2022\u2022\u2022\u2022"));
+							}
+							default -> {
+								if (i % 5 == 0) {
+									service.remove(SecretKey.DISCORD_TOKEN);
+								} else {
+									service.isSet(SecretKey.DISCORD_TOKEN);
+								}
+							}
+						}
+					}
+					return null;
+				});
+			}
+			for (Future<Void> future : pool.invokeAll(tasks)) {
+				future.get();
+			}
+		} finally {
+			pool.shutdownNow();
+		}
 	}
 
 	private static final class InMemoryStore implements SecretStore {
@@ -98,6 +180,8 @@ class SecretServiceTest {
 		private int reads;
 		private int writes;
 		private boolean failReads;
+		private boolean failWrites;
+		private SecretKey failDeleteFor;
 
 		@Override
 		public String id() {
@@ -125,12 +209,18 @@ class SecretServiceTest {
 
 		@Override
 		public void write(SecretKey key, String value) {
+			if (failWrites) {
+				throw new SecretStoreException("simulated write failure");
+			}
 			writes++;
 			values.put(key, value);
 		}
 
 		@Override
 		public void delete(SecretKey key) {
+			if (key == failDeleteFor) {
+				throw new SecretStoreException("simulated delete failure");
+			}
 			values.remove(key);
 		}
 	}

@@ -127,36 +127,69 @@ public class VoiceRegistry {
 		if (!Files.isDirectory(voicesDir)) {
 			return List.of();
 		}
-		List<VoiceDescriptor> found = new ArrayList<>();
+		Map<String, VoiceDescriptor> found = new LinkedHashMap<>();
 		try (Stream<Path> files = Files.walk(voicesDir)) {
 			for (Path model : files.filter(Files::isRegularFile)
 				.filter(path -> path.getFileName().toString().endsWith(MODEL_SUFFIX))
+				.filter(path -> !isInStagingDirectory(path))
 				.toList()) {
 				String fileName = model.getFileName().toString();
 				String id = fileName.substring(0, fileName.length() - MODEL_SUFFIX.length());
+				if (!VoiceIds.isSafe(id)) {
+					log.debug("Ignoring voice with an unsafe id: {}", fileName);
+					continue;
+				}
 				Path config = model.resolveSibling(id + CONFIG_SUFFIX);
 				if (!Files.isRegularFile(config)) {
 					log.debug("Ignoring {} because its {} is missing", fileName, CONFIG_SUFFIX);
 					continue;
 				}
-				parse(model, config).ifPresent(found::add);
+				try {
+					if (Files.size(model) == 0 || Files.size(config) == 0) {
+						log.debug("Ignoring {} because one of its files is empty", fileName);
+						continue;
+					}
+				} catch (IOException e) {
+					continue;
+				}
+				parse(model, config).ifPresent(voice -> found.putIfAbsent(voice.id(), voice));
 			}
 		} catch (IOException e) {
 			log.warn("Could not scan the voices folder: {}", e.toString());
 		}
-		found.sort(Comparator.<VoiceDescriptor, String>comparing(voice -> voice.languageLabel())
+		List<VoiceDescriptor> result = new ArrayList<>(found.values());
+		result.sort(Comparator.<VoiceDescriptor, String>comparing(voice -> voice.languageLabel())
 			.thenComparing(voice -> voice.displayName()));
-		log.info("Found {} installed voice(s)", found.size());
-		return List.copyOf(found);
+		log.info("Found {} installed voice(s)", result.size());
+		return List.copyOf(result);
+	}
+
+	/** Files inside a {@code .download-*} staging folder are not installed yet. */
+	private boolean isInStagingDirectory(Path file) {
+		Path relative = voicesDir.relativize(file);
+		for (int index = 0; index < relative.getNameCount() - 1; index++) {
+			if (relative.getName(index).toString().startsWith(".")) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private Optional<VoiceDescriptor> parse(Path model, Path config) {
 		try {
 			JsonNode root = mapper.readTree(Files.readString(config));
+			if (root == null || !root.isObject()) {
+				log.warn("Ignoring {} because its config is not a JSON object", config.getFileName());
+				return Optional.empty();
+			}
 			String id = model.getFileName().toString()
 				.substring(0, model.getFileName().toString().length() - MODEL_SUFFIX.length());
 
 			int sampleRate = root.path("audio").path("sample_rate").asInt(22050);
+			if (sampleRate <= 0) {
+				log.warn("Ignoring {} because its sample rate is invalid ({})", id, sampleRate);
+				return Optional.empty();
+			}
 			JsonNode language = root.path("language");
 			String languageCode = language.path("code").asText("und");
 			String languageName = firstNonBlank(

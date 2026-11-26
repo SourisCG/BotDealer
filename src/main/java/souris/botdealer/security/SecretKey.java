@@ -11,10 +11,7 @@ package souris.botdealer.security;
 public enum SecretKey {
 
 	/** Discord bot token used to connect the gateway. */
-	DISCORD_TOKEN("discord_token"),
-
-	/** YouTube OAuth refresh token used by the youtube-source engine (Phase 4). */
-	YOUTUBE_OAUTH_REFRESH_TOKEN("youtube_oauth_refresh_token");
+	DISCORD_TOKEN("discord_token");
 
 	private final String storageId;
 

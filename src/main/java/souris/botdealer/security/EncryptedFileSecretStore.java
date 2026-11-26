@@ -73,10 +73,19 @@ public class EncryptedFileSecretStore implements SecretStore {
 	@Override
 	public boolean isAvailable() {
 		try {
-			Files.createDirectories(secretsDir);
+			createSecretsDirectory();
 			return Files.isWritable(secretsDir);
 		} catch (IOException e) {
 			return false;
+		}
+	}
+
+	private void createSecretsDirectory() throws IOException {
+		Files.createDirectories(secretsDir);
+		try {
+			Files.setPosixFilePermissions(secretsDir, PosixFilePermissions.fromString("rwx------"));
+		} catch (UnsupportedOperationException | IOException e) {
+			// Windows ACLs and unusual filesystems handle this themselves.
 		}
 	}
 
@@ -89,7 +98,7 @@ public class EncryptedFileSecretStore implements SecretStore {
 		try {
 			byte[] payload = Files.readAllBytes(file);
 			int headerLength = MAGIC.length + 1 + SALT_LENGTH + IV_LENGTH;
-			if (payload.length <= headerLength || !hasMagic(payload)) {
+			if (payload.length <= headerLength || !hasMagic(payload) || payload[MAGIC.length] != VERSION) {
 				throw new SecretStoreException("Corrupted secret file for " + key.storageId());
 			}
 			byte[] salt = Arrays.copyOfRange(payload, MAGIC.length + 1, MAGIC.length + 1 + SALT_LENGTH);
@@ -114,7 +123,7 @@ public class EncryptedFileSecretStore implements SecretStore {
 	@Override
 	public void write(SecretKey key, String value) {
 		try {
-			Files.createDirectories(secretsDir);
+			createSecretsDirectory();
 			byte[] salt = new byte[SALT_LENGTH];
 			byte[] iv = new byte[IV_LENGTH];
 			random.nextBytes(salt);
@@ -181,15 +190,23 @@ public class EncryptedFileSecretStore implements SecretStore {
 	}
 
 	private static void writeAtomically(Path target, byte[] payload) throws IOException {
-		Path temp = target.resolveSibling(target.getFileName() + ".tmp");
-		Files.write(temp, payload);
-		restrictPermissions(temp);
+		// A unique staging name per write: two concurrent saves of the same secret must
+		// not step on each other's temporary file.
+		Path temp = Files.createTempFile(target.getParent(),
+			"." + target.getFileName() + ".", ".tmp");
 		try {
-			Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException atomicUnsupported) {
-			Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+			Files.write(temp, payload);
+			restrictPermissions(temp);
+			try {
+				Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING,
+					StandardCopyOption.ATOMIC_MOVE);
+			} catch (IOException atomicUnsupported) {
+				Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+			restrictPermissions(target);
+		} finally {
+			Files.deleteIfExists(temp);
 		}
-		restrictPermissions(target);
 	}
 
 	private static void restrictPermissions(Path path) {

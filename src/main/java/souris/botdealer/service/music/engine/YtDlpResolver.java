@@ -74,24 +74,33 @@ public class YtDlpResolver implements StreamResolver {
 		if (!paths.hasYtDlp()) {
 			return Optional.empty();
 		}
+		if (!isSafeBaseName(baseName)) {
+			throw new IllegalArgumentException("Unsafe media cache name: " + baseName);
+		}
 		try {
 			java.nio.file.Files.createDirectories(cache.dir());
 		} catch (java.io.IOException e) {
 			log.warn("Could not create the media cache: {}", e.toString());
 			return Optional.empty();
 		}
+		// yt-dlp must write inside MediaCache.dir(), not the broader engine cache.
+		YtDlpPaths downloadPaths = new YtDlpPaths(paths.ytDlp(), paths.deno(), paths.ejsDir(), cache.dir());
 		var result = ProcessRunner.run(
-			YtDlpCommandBuilder.downloadAudio(paths, normalizedTarget, baseName), DOWNLOAD_TIMEOUT);
+			YtDlpCommandBuilder.downloadAudio(downloadPaths, normalizedTarget, baseName), DOWNLOAD_TIMEOUT);
 		if (!result.ok()) {
 			log.warn("yt-dlp download failed (exit {}, timedOut {}): {}",
 				result.exitCode(), result.timedOut(), firstStderrLine(result));
 			return Optional.empty();
 		}
-		// --print after_move:filepath writes the final path as the last line.
+		// --print after_move:filepath writes the final path as the last line. Never trust
+		// it blindly: a compromised or confused yt-dlp must not point us outside the cache.
+		Path cacheRoot = cache.dir().toAbsolutePath().normalize();
 		Optional<Path> downloaded = result.stdout().reversed().stream()
 			.filter(line -> !line.isBlank())
 			.map(line -> line.strip())
 			.map(Path::of)
+			.map(path -> path.toAbsolutePath().normalize())
+			.filter(path -> path.startsWith(cacheRoot))
 			.filter(Files::isRegularFile)
 			.findFirst();
 		downloaded.ifPresent(cache::record);
@@ -123,7 +132,16 @@ public class YtDlpResolver implements StreamResolver {
 		});
 	}
 
+	private static boolean isSafeBaseName(String baseName) {
+		return baseName != null && !baseName.isBlank()
+			&& !baseName.contains("/") && !baseName.contains("\\")
+			&& !baseName.equals(".") && !baseName.equals("..");
+	}
+
 	private static String firstStderrLine(ProcessRunner.Result result) {
-		return result.stderr().lines().filter(line -> !line.isBlank()).findFirst().orElse("");
+		String line = result.stderr().lines().filter(value -> !value.isBlank()).findFirst().orElse("");
+		// stderr can echo the user query or a video title; keep logs short and redacted.
+		String shortened = line.length() > 200 ? line.substring(0, 200) + "\u2026" : line;
+		return souris.botdealer.security.TokenPatterns.redact(shortened);
 	}
 }

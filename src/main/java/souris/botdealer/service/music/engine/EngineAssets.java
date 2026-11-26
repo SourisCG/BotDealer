@@ -6,6 +6,9 @@ package souris.botdealer.service.music.engine;
 import java.util.Locale;
 import java.util.Optional;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * Which upstream release file belongs to this platform.
  *
@@ -65,18 +68,18 @@ public final class EngineAssets {
 		if (releaseJson == null || assetName == null) {
 			return Optional.empty();
 		}
-		int nameIndex = releaseJson.indexOf("\"name\":\"" + assetName + "\"");
-		if (nameIndex < 0) {
-			return Optional.empty();
+		try {
+			JsonNode root = new ObjectMapper().readTree(releaseJson);
+			for (JsonNode asset : root.path("assets")) {
+				if (assetName.equals(asset.path("name").asText())) {
+					String url = asset.path("browser_download_url").asText("");
+					return url.isBlank() ? Optional.empty() : Optional.of(url);
+				}
+			}
+		} catch (Exception e) {
+			// A malformed release payload is simply treated as "asset not found".
 		}
-		String marker = "\"browser_download_url\":\"";
-		int urlIndex = releaseJson.indexOf(marker, nameIndex);
-		if (urlIndex < 0) {
-			return Optional.empty();
-		}
-		int start = urlIndex + marker.length();
-		int end = releaseJson.indexOf('"', start);
-		return end > start ? Optional.of(releaseJson.substring(start, end)) : Optional.empty();
+		return Optional.empty();
 	}
 
 	/** The file name the binary should have once installed. */

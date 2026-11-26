@@ -6,6 +6,7 @@ package souris.botdealer.service.discord.commands;
 import java.math.BigDecimal;
 import java.util.List;
 
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
@@ -72,7 +73,9 @@ public class BetCommands extends AbstractCommandHandler {
 		switch (String.valueOf(event.getSubcommandName())) {
 			case "place" -> place(event, guildId);
 			case "list" -> list(event, guildId);
-			default -> mine(event, guildId);
+			case "mine" -> mine(event, guildId);
+			default -> throw new IllegalArgumentException("Unknown bet subcommand: "
+				+ event.getSubcommandName());
 		}
 	}
 
@@ -99,6 +102,9 @@ public class BetCommands extends AbstractCommandHandler {
 			long eventId = eventOption.getAsLong();
 			EventQueryService.EventView view = queries.view(eventId)
 				.orElseThrow(() -> new BetValidationException("event.error.notFound"));
+			if (view.guildId() != guildId) {
+				throw new BetValidationException("bet.error.wrongGuild");
+			}
 			event.replyEmbeds(EventEmbeds.build(i18n, locale(event), view, currency(event),
 				guildConfig.currencySymbol(guildId))).setEphemeral(true).queue();
 			return;
@@ -114,7 +120,7 @@ public class BetCommands extends AbstractCommandHandler {
 		StringBuilder builder = new StringBuilder(text(event, DiscordMessages.REPLY_EVENT_LIST)).append('\n');
 		open.forEach(view -> builder.append("• ")
 			.append(EventEmbeds.describeEvent(i18n, locale(event), view, currency(event))).append('\n'));
-		event.reply(builder.toString()).setEphemeral(true).queue();
+		event.reply(clampMessage(builder.toString())).setEphemeral(true).queue();
 	}
 
 	private void mine(SlashCommandInteractionEvent event, long guildId) {
@@ -136,6 +142,13 @@ public class BetCommands extends AbstractCommandHandler {
 			builder.append("• ").append(EventEmbeds.describeBet(i18n, locale(event), betEvent, bet,
 				optionLabel, guildConfig.currencySymbol(guildId))).append('\n');
 		}
-		event.reply(builder.toString()).setEphemeral(true).queue();
+		event.reply(clampMessage(builder.toString())).setEphemeral(true).queue();
+	}
+
+	private static String clampMessage(String text) {
+		if (text.length() <= Message.MAX_CONTENT_LENGTH) {
+			return text;
+		}
+		return text.substring(0, Message.MAX_CONTENT_LENGTH - 1) + "\u2026";
 	}
 }

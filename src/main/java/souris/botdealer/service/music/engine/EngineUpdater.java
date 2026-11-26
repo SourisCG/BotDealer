@@ -74,19 +74,19 @@ public class EngineUpdater {
 			return new UpdateResult(UpdateResult.Status.UNSUPPORTED_PLATFORM, System.getProperty("os.arch", ""));
 		}
 		Path target = installer.enginesDir().resolve(installer.ytDlpFileName());
+		Path tempDir = null;
 		try {
-			Path temp = Files.createTempDirectory("botdealer-update").resolve(assetName.get());
+			tempDir = Files.createTempDirectory("botdealer-update");
+			Path temp = tempDir.resolve(assetName.get());
 			fetcher.download(EngineAssets.ytDlpDownloadUrl(assetName.get()), temp);
 
 			String sums = fetcher.getText(EngineAssets.YTDLP_DOWNLOAD_BASE + "SHA2-256SUMS");
 			Optional<String> expected = Checksum.expectedFor(sums, assetName.get());
 			if (expected.isEmpty()) {
-				Files.deleteIfExists(temp);
 				return new UpdateResult(UpdateResult.Status.CHECKSUM_MISMATCH,
 					"no checksum published for " + assetName.get());
 			}
 			if (!Checksum.matches(temp, expected.get())) {
-				Files.deleteIfExists(temp);
 				log.warn("Refusing to install yt-dlp: checksum mismatch for {}", assetName.get());
 				return new UpdateResult(UpdateResult.Status.CHECKSUM_MISMATCH, assetName.get());
 			}
@@ -96,6 +96,8 @@ public class EngineUpdater {
 		} catch (IOException e) {
 			log.warn("yt-dlp update failed: {}", e.toString());
 			return new UpdateResult(UpdateResult.Status.DOWNLOAD_FAILED, e.getClass().getSimpleName());
+		} finally {
+			deleteTree(tempDir);
 		}
 	}
 
@@ -111,8 +113,9 @@ public class EngineUpdater {
 			return new UpdateResult(UpdateResult.Status.UNSUPPORTED_PLATFORM, System.getProperty("os.arch", ""));
 		}
 		Path target = installer.enginesDir().resolve(installer.denoFileName());
+		Path tempDir = null;
 		try {
-			Path tempDir = Files.createTempDirectory("botdealer-deno");
+			tempDir = Files.createTempDirectory("botdealer-deno");
 			Path archive = tempDir.resolve(assetName.get());
 			String url = EngineAssets.denoDownloadUrl(fetcher.getText(EngineAssets.DENO_RELEASE_API), assetName.get())
 				.orElse(null);
@@ -121,7 +124,11 @@ public class EngineUpdater {
 			}
 			fetcher.download(url, archive);
 
-			String expected = fetcher.getText(url + ".sha256sum").strip();
+			String sums = fetcher.getText(url + ".sha256sum").strip();
+			// Release files use the standard "<hash>  <filename>" layout; accept a bare
+			// hash as a fallback for older or hand-written checksum files.
+			String expected = Checksum.expectedFor(sums, assetName.get())
+				.orElseGet(() -> sums.lines().findFirst().orElse("").strip().split("\\s+")[0]);
 			if (!Checksum.matches(archive, expected)) {
 				log.warn("Refusing to install Deno: checksum mismatch for {}", assetName.get());
 				return new UpdateResult(UpdateResult.Status.CHECKSUM_MISMATCH, assetName.get());
@@ -136,6 +143,8 @@ public class EngineUpdater {
 		} catch (IOException e) {
 			log.warn("Deno update failed: {}", e.toString());
 			return new UpdateResult(UpdateResult.Status.DOWNLOAD_FAILED, e.getClass().getSimpleName());
+		} finally {
+			deleteTree(tempDir);
 		}
 	}
 
@@ -155,9 +164,9 @@ public class EngineUpdater {
 			Files.move(candidate, target, StandardCopyOption.REPLACE_EXISTING);
 			EngineInstaller.makeExecutable(target);
 
-			if (runs(target)) {
+			String version = probeVersion(target);
+			if (version != null) {
 				Files.deleteIfExists(backup);
-				String version = probeVersion(target);
 				log.info("Engine updated: {} ({})", target.getFileName(), version);
 				return new UpdateResult(UpdateResult.Status.UPDATED, version);
 			}
@@ -175,16 +184,32 @@ public class EngineUpdater {
 		}
 	}
 
-	private static boolean runs(Path binary) {
-		var result = ProcessRunner.run(java.util.List.of(binary.toString(), "--version"),
-			Duration.ofSeconds(30));
-		return result.ok();
-	}
-
+	/** @return the version when the binary runs, null when it does not */
 	private static String probeVersion(Path binary) {
 		var result = ProcessRunner.run(java.util.List.of(binary.toString(), "--version"),
 			Duration.ofSeconds(30));
-		return result.firstLine().strip();
+		if (!result.ok()) {
+			return null;
+		}
+		String version = result.firstLine().strip();
+		return version.isEmpty() ? "(no version)" : version;
+	}
+
+	private static void deleteTree(Path directory) {
+		if (directory == null) {
+			return;
+		}
+		try (var paths = Files.walk(directory)) {
+			paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+				try {
+					Files.deleteIfExists(path);
+				} catch (IOException ignored) {
+					// best effort; the OS cleans temp dirs eventually
+				}
+			});
+		} catch (IOException ignored) {
+			// best effort
+		}
 	}
 
 	private static Path extractDeno(Path archive, Path targetDir) throws IOException {

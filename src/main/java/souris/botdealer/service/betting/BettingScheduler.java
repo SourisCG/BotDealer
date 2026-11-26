@@ -63,9 +63,14 @@ public class BettingScheduler {
 		try {
 			List<Long> closed = events.closeExpired();
 			for (Long eventId : closed) {
-				announcer.refresh(eventId);
-				uiEvents.publish(new UiEvents.EventChanged(eventId));
-				log.info("Event {} closed automatically", eventId);
+				try {
+					announcer.refresh(eventId);
+					uiEvents.publish(new UiEvents.EventChanged(eventId));
+					log.info("Event {} closed automatically", eventId);
+				} catch (RuntimeException e) {
+					// One broken announcement must not stop the rest of the sweep.
+					log.warn("Could not announce auto-closed event {}: {}", eventId, e.toString());
+				}
 			}
 		} catch (Exception e) {
 			log.warn("Automatic event closing failed: {}", e.toString());

@@ -213,7 +213,8 @@ public final class AssetFetcher {
 			if (!Files.isRegularFile(target)) {
 				return false;
 			}
-			return expectedSize <= 0 || Files.size(target) >= expectedSize / 2;
+			long actual = Files.size(target);
+			return actual > 0 && (expectedSize <= 0 || actual >= expectedSize / 2);
 		} catch (IOException e) {
 			return false;
 		}

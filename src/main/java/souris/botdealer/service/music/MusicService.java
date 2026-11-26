@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+import jakarta.annotation.PreDestroy;
 import com.sedmelluq.discord.lavaplayer.player.AudioLoadResultHandler;
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
@@ -125,10 +126,13 @@ public class MusicService {
 		loader.loadFile(file, new AudioLoadResultHandler() {
 			@Override
 			public void trackLoaded(AudioTrack track) {
-				// Speech is never persisted in history and never blocked by the queue cap:
-				// it is short and time-sensitive.
-				manager.scheduler().enqueue(track);
-				onQueued.accept(track);
+				if (manager.scheduler().enqueue(track)) {
+					onQueued.accept(track);
+				} else {
+					// Never tell the caller a clip was queued when the queue rejected it.
+					uiEvents.publish(new MusicEvents.PlaybackFailed(guildId, "music.error.queueFull",
+						Integer.toString(manager.scheduler().maxQueueSize())));
+				}
 			}
 
 			@Override
@@ -161,9 +165,9 @@ public class MusicService {
 
 	private void resolveAndEnqueue(long guildId, String query) {
 		int maxMinutes = Math.max(0, settings.getInt(AppSettingKey.MUSIC_MAX_TRACK_MINUTES));
-		GuildMusicManager manager = manager(guildId);
 
 		try {
+			GuildMusicManager manager = manager(guildId);
 			router.load(query, new AudioLoadResultHandler() {
 				@Override
 				public void trackLoaded(AudioTrack track) {
@@ -175,9 +179,14 @@ public class MusicService {
 					// A search returns a playlist of candidates; take the best one. A real
 					// playlist is queued up to the remaining space.
 					if (playlist.getSelectedTrack() != null || playlist.isSearchResult()) {
-						accept(manager, playlist.getSelectedTrack() != null
+						AudioTrack selected = playlist.getSelectedTrack() != null
 							? playlist.getSelectedTrack()
-							: playlist.getTracks().get(0), maxMinutes);
+							: (playlist.getTracks().isEmpty() ? null : playlist.getTracks().get(0));
+						if (selected == null) {
+							noMatches();
+							return;
+						}
+						accept(manager, selected, maxMinutes);
 						return;
 					}
 					int queued = 0;
@@ -206,6 +215,8 @@ public class MusicService {
 				}
 			});
 		} catch (ResolutionException e) {
+			uiEvents.publish(new MusicEvents.PlaybackFailed(guildId, e.messageKey(), ""));
+		} catch (souris.botdealer.service.betting.BetValidationException e) {
 			uiEvents.publish(new MusicEvents.PlaybackFailed(guildId, e.messageKey(), ""));
 		} catch (Exception e) {
 			log.error("Unexpected failure while resolving a request: {}", e.toString());
@@ -264,15 +275,16 @@ public class MusicService {
 	}
 
 	public void leave(long guildId) {
-		Guild guild = requireGuild(guildId);
-		if (guild == null) {
-			return;
-		}
+		// Clean the local manager even when DiscordBotService already went offline: the
+		// player threads and native resources must not leak just because JDA is gone.
 		GuildMusicManager manager = managers.remove(guildId);
 		if (manager != null) {
 			manager.shutdown();
 		}
-		guild.getAudioManager().closeAudioConnection();
+		Guild guild = findGuild(guildId);
+		if (guild != null) {
+			guild.getAudioManager().closeAudioConnection();
+		}
 		uiEvents.publish(new MusicEvents.VoiceConnectionChanged(guildId, false));
 		uiEvents.publish(new MusicEvents.PlaybackStopped(guildId));
 	}
@@ -402,8 +414,11 @@ public class MusicService {
 	}
 
 	/** Leaves every channel and releases the players; called on shutdown. */
+	@PreDestroy
 	public void shutdown() {
-		managers.keySet().forEach(guildId -> leave(guildId));
+		for (long guildId : List.copyOf(managers.keySet())) {
+			leave(guildId);
+		}
 		managers.clear();
 	}
 
@@ -434,8 +449,12 @@ public class MusicService {
 		return Math.max(0, Math.min(200, volume));
 	}
 
+	private Guild findGuild(long guildId) {
+		return bot.jda().map(jda -> jda.getGuildById(guildId)).orElse(null);
+	}
+
 	private Guild requireGuild(long guildId) {
-		Guild guild = bot.jda().map(jda -> jda.getGuildById(guildId)).orElse(null);
+		Guild guild = findGuild(guildId);
 		if (guild == null) {
 			uiEvents.publish(new MusicEvents.PlaybackFailed(guildId, "music.error.botOffline", ""));
 		}

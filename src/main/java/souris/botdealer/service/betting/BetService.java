@@ -64,19 +64,12 @@ public class BetService {
 	public PlacedBet place(long guildId, long userId, String displayName, long eventId, long optionId,
 			BigDecimal amount) {
 		return Retry.onConflict(() -> transactions.execute(status -> {
-			BetEvent event = events.findById(eventId)
-				.orElseThrow(() -> new BetValidationException("bet.error.eventNotFound"));
-
-			if (event.getGuildId() != guildId) {
-				throw new BetValidationException("bet.error.wrongGuild");
+			// Read the option before taking the event row lock. Settlement locks the
+			// event first; holding that lock while resolving the option would let a
+			// slow resolution block settlement for no reason.
+			if (!events.existsById(eventId)) {
+				throw new BetValidationException("bet.error.eventNotFound");
 			}
-			if (!event.getStatus().acceptsBets()) {
-				throw new BetValidationException("bet.error.notOpen");
-			}
-			if (event.getClosesAt() != null && event.getClosesAt().isBefore(Instant.now())) {
-				throw new BetValidationException("bet.error.closed");
-			}
-
 			BetOption option = options.findById(optionId)
 				.filter(candidate -> candidate.getEvent().getId().equals(eventId))
 				.orElseThrow(() -> new BetValidationException("bet.error.optionNotFound"));
@@ -92,6 +85,20 @@ public class BetService {
 			BigDecimal maximum = Money.normalize(guildConfig.maxBet(guildId));
 			if (maximum.signum() > 0 && stake.compareTo(maximum) > 0) {
 				throw new BetValidationException("bet.error.aboveMaximum", maximum.toPlainString());
+			}
+
+			// Now lock and re-check: settlement may have completed while the option was
+			// being resolved, and the bet must not slip in after the final transition.
+			BetEvent event = events.findByIdForUpdate(eventId)
+				.orElseThrow(() -> new BetValidationException("bet.error.eventNotFound"));
+			if (event.getGuildId() != guildId) {
+				throw new BetValidationException("bet.error.wrongGuild");
+			}
+			if (!event.getStatus().acceptsBets()) {
+				throw new BetValidationException("bet.error.notOpen");
+			}
+			if (event.getClosesAt() != null && event.getClosesAt().isBefore(Instant.now())) {
+				throw new BetValidationException("bet.error.closed");
 			}
 
 			var wallet = wallets.debitInTransaction(guildId, userId, displayName, stake,

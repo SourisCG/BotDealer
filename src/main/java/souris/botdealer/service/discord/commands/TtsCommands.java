@@ -31,14 +31,16 @@ public class TtsCommands extends AbstractCommandHandler {
 	private final VoiceRegistry voices;
 	private final MusicService music;
 	private final AppSettingsService settings;
+	private final BotPermissions permissions;
 
 	public TtsCommands(I18nService i18n, GuildConfigService guildConfig, TtsService tts, VoiceRegistry voices,
-			MusicService music, AppSettingsService settings) {
+			MusicService music, AppSettingsService settings, BotPermissions permissions) {
 		super(i18n, guildConfig);
 		this.tts = tts;
 		this.voices = voices;
 		this.music = music;
 		this.settings = settings;
+		this.permissions = permissions;
 	}
 
 	@Override
@@ -59,8 +61,15 @@ public class TtsCommands extends AbstractCommandHandler {
 	@Override
 	public void handle(SlashCommandInteractionEvent event) {
 		long guildId = event.getGuild().getIdLong();
+		String subcommand = String.valueOf(event.getSubcommandName());
+		// Voice and read-aloud are global settings; only server managers may change them.
+		if (("voice".equals(subcommand) || "on".equals(subcommand) || "off".equals(subcommand))
+				&& !permissions.canManage(event)) {
+			event.reply(text(event, DiscordMessages.ERROR_NOT_ADMIN)).setEphemeral(true).queue();
+			return;
+		}
 
-		switch (String.valueOf(event.getSubcommandName())) {
+		switch (subcommand) {
 			case "say" -> {
 				event.reply(text(event, DiscordMessages.REPLY_TTS_SAY)).setEphemeral(true).queue();
 				tts.speak(guildId, event.getOption("text").getAsString());

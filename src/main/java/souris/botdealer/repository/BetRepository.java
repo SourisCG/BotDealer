@@ -13,9 +13,13 @@ import org.springframework.data.repository.query.Param;
 import souris.botdealer.domain.Bet;
 import souris.botdealer.domain.BetStatus;
 
+/** Bet lookups, per-option totals and batched event reads for list screens. */
 public interface BetRepository extends JpaRepository<Bet, Long> {
 
 	List<Bet> findByEventIdOrderByPlacedAtAsc(long eventId);
+
+	/** Batch fetch for list screens, so an event list does not run one query per row. */
+	List<Bet> findByEventIdInOrderByPlacedAtAsc(java.util.Collection<Long> eventIds);
 
 	List<Bet> findByEventIdAndStatus(long eventId, BetStatus status);
 

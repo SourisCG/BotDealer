@@ -21,6 +21,7 @@ import souris.botdealer.service.discord.UiEvents;
 import souris.botdealer.service.economy.GuildConfigService;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
+import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 
 /**
@@ -31,7 +32,7 @@ import souris.botdealer.ui.UiSelectionModel;
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
-public class GuildsController {
+public class GuildsController implements UiLifecycle {
 
 	@FXML
 	private Label titleLabel;
@@ -100,6 +101,7 @@ public class GuildsController {
 	private final GuildConfigService guildConfig;
 	private final AppSettingsService appSettings;
 	private final UiSelectionModel selection;
+	private final Runnable unsubscribe;
 
 	public GuildsController(I18nService i18n, GuildConfigService guildConfig, AppSettingsService appSettings,
 			UiSelectionModel selection, UiEventBus uiEvents) {
@@ -107,11 +109,16 @@ public class GuildsController {
 		this.guildConfig = guildConfig;
 		this.appSettings = appSettings;
 		this.selection = selection;
-		uiEvents.subscribe(event -> {
+		this.unsubscribe = uiEvents.subscribe(event -> {
 			if (event instanceof UiEvents.BotStatusChanged) {
 				loadSelectedGuild();
 			}
 		});
+	}
+
+	@Override
+	public void dispose() {
+		unsubscribe.run();
 	}
 
 	public void initialize() {

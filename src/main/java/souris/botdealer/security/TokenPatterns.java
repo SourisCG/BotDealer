@@ -16,11 +16,12 @@ public final class TokenPatterns {
 
 	/** Classic bot token: {@code base64ish.base64ish.longerBase64ish}. */
 	public static final Pattern CLASSIC_TOKEN =
-		Pattern.compile("(?i)\\b[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{20,}\\b");
+		Pattern.compile("(?i)(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{5,}"
+			+ "\\.[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])");
 
 	/** MFA-style token: {@code mfa.<secret>}. */
 	public static final Pattern MFA_TOKEN =
-		Pattern.compile("(?i)\\bmfa\\.[A-Za-z0-9_\\-.]{20,}");
+		Pattern.compile("(?i)(?<![A-Za-z0-9_-])mfa\\.[A-Za-z0-9_.-]{20,}(?![A-Za-z0-9_.-])");
 
 	public static final String REDACTED = "***REDACTED-SECRET***";
 

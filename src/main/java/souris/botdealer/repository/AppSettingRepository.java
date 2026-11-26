@@ -7,5 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import souris.botdealer.domain.AppSetting;
 
+/** Key/value application settings, keyed by {@code AppSettingKey.key()}. */
 public interface AppSettingRepository extends JpaRepository<AppSetting, String> {
 }

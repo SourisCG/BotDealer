@@ -24,13 +24,20 @@ public class TtsTextSanitizer {
 	/** {@code <:name:id>} and animated {@code <a:name:id>}. */
 	private static final Pattern CUSTOM_EMOJI = Pattern.compile("<a?:[A-Za-z0-9_]+:\\d+>");
 
-	/** Plain http(s) links, optionally wrapped in Discord's angle brackets. */
-	private static final Pattern URL = Pattern.compile("<https?://\\S+>|https?://\\S+");
+	/**
+	 * Plain http(s) links, optionally wrapped in Discord's angle brackets. The bracketed
+	 * alternative stops at {@code >} so it cannot swallow text between two adjacent links.
+	 */
+	private static final Pattern URL = Pattern.compile("<https?://[^>\\s]+>|https?://[^\\s<>]+",
+		Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
 	/** Characters Discord uses for formatting; they are noise when spoken. */
 	private static final Pattern MARKDOWN = Pattern.compile("[*_~`|]");
 
-	private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+	/** ISO control characters that are not meaningful whitespace. */
+	private static final Pattern CONTROL = Pattern.compile("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]");
+
+	private static final Pattern WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
 
 	/** Default cap for a single utterance. */
 	public static final int DEFAULT_MAX_LENGTH = 300;
@@ -48,7 +55,7 @@ public class TtsTextSanitizer {
 	 * @param stripLinks   whether links are dropped instead of read out
 	 */
 	public Result sanitize(String raw, int maxLength, boolean stripLinks) {
-		if (raw == null || raw.isBlank()) {
+		if (raw == null || raw.isBlank() || maxLength <= 0) {
 			return new Result("", true);
 		}
 		String text = raw;
@@ -58,6 +65,7 @@ public class TtsTextSanitizer {
 			text = URL.matcher(text).replaceAll("");
 		}
 		text = MARKDOWN.matcher(text).replaceAll("");
+		text = CONTROL.matcher(text).replaceAll("");
 		text = WHITESPACE.matcher(text).replaceAll(" ").strip();
 
 		if (text.isEmpty()) {
@@ -69,11 +77,16 @@ public class TtsTextSanitizer {
 		return new Result(text, text.isEmpty());
 	}
 
-	/** Keeps whole words, so the speech does not stop mid-syllable. */
+	/** Keeps whole words, so the speech does not stop mid-syllable, and never splits a surrogate pair. */
 	private static String truncateOnWordBoundary(String text, int maxLength) {
 		int cut = text.lastIndexOf(' ', maxLength);
 		if (cut < maxLength / 2) {
 			cut = maxLength;
+		}
+		if (cut > 0 && cut < text.length()
+				&& Character.isHighSurrogate(text.charAt(cut - 1))
+				&& Character.isLowSurrogate(text.charAt(cut))) {
+			cut--;
 		}
 		return text.substring(0, cut).strip();
 	}

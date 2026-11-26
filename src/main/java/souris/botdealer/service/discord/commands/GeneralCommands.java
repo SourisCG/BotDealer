@@ -23,6 +23,11 @@ public class GeneralCommands extends AbstractCommandHandler {
 	}
 
 	@Override
+	public boolean guildOnly() {
+		return false;
+	}
+
+	@Override
 	public String rootName() {
 		return ROOT;
 	}

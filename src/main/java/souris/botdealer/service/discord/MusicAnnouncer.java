@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,8 +56,9 @@ public class MusicAnnouncer {
 			send(started.guildId(), null, i18n.get(locale(started.guildId()), "music.announce.nowPlaying",
 				started.title(), started.author()));
 		} else if (event instanceof MusicEvents.PlaybackFailed failure) {
+			String detail = failure.detail();
 			String message = i18n.get(locale(failure.guildId()), failure.messageKey(),
-				failure.detail().isBlank() ? new Object[0] : new Object[] {failure.detail()});
+				detail == null || detail.isBlank() ? new Object[0] : new Object[] {detail});
 			send(failure.guildId(), null, message);
 		}
 	}
@@ -79,9 +81,16 @@ public class MusicAnnouncer {
 		if (channel == null) {
 			return;
 		}
-		channel.sendMessage(text).queue(
-			success -> {
-			},
-			failure -> log.debug("Could not announce music state in guild {}", guildId));
+		String safeText = text.length() <= Message.MAX_CONTENT_LENGTH
+			? text
+			: text.substring(0, Message.MAX_CONTENT_LENGTH - 1) + "\u2026";
+		try {
+			channel.sendMessage(safeText).queue(
+				success -> {
+				},
+				failure -> log.debug("Could not announce music state in guild {}", guildId));
+		} catch (RuntimeException e) {
+			log.warn("Could not announce music state in guild {}: {}", guildId, e.toString());
+		}
 	}
 }

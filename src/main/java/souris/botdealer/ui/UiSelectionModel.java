@@ -53,23 +53,32 @@ public class UiSelectionModel {
 			.map(guild -> new GuildChoice(guild.getIdLong(), guild.getName()))
 			.sorted(java.util.Comparator.comparing(choice -> choice.name()))
 			.toList();
-		Runnable update = () -> {
-			GuildChoice previous = selected.get();
-			guilds.setAll(choices);
-			boolean stillThere = previous != null && choices.stream()
-				.anyMatch(choice -> choice.id() == previous.id());
-			if (!stillThere) {
-				selected.set(choices.isEmpty() ? null : choices.get(0));
-			}
-		};
+		Runnable update = () -> applyChoices(choices);
 		if (Platform.isFxApplicationThread()) {
 			update.run();
 		} else {
 			try {
 				Platform.runLater(update);
 			} catch (IllegalStateException e) {
+				// Headless tests and --self-test have no toolkit; still update safely.
 				update.run();
 			}
+		}
+	}
+
+	private synchronized void applyChoices(List<GuildChoice> choices) {
+		GuildChoice previous = selected.get();
+		guilds.setAll(choices);
+		GuildChoice stillThere = previous == null ? null : choices.stream()
+			.filter(choice -> choice.id() == previous.id())
+			.findFirst()
+			.orElse(null);
+		if (stillThere != null) {
+			// The guild is still present but may have been renamed; keep the selection
+			// pointing at the fresh record so the picker shows the current name.
+			selected.set(stillThere);
+		} else {
+			selected.set(choices.isEmpty() ? null : choices.get(0));
 		}
 	}
 

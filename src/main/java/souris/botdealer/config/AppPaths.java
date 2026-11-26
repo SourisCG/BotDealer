@@ -39,16 +39,19 @@ public final class AppPaths {
 		if (dataDir != null) {
 			return dataDir;
 		}
-		dataDir = resolve();
+		Path candidate = resolve();
 		try {
-			Files.createDirectories(dataDir.resolve("db"));
-			Files.createDirectories(dataDir.resolve("logs"));
-			Files.createDirectories(dataDir.resolve("config"));
+			Files.createDirectories(candidate.resolve("db"));
+			Files.createDirectories(candidate.resolve("logs"));
+			Files.createDirectories(candidate.resolve("config"));
 		} catch (Exception e) {
-			throw new IllegalStateException("Cannot create BotDealer data directory: " + dataDir, e);
+			// Do not cache a path we could not create: a later attempt (after the user
+			// fixes permissions or frees space) must be able to resolve it again.
+			throw new IllegalStateException("Cannot create BotDealer data directory: " + candidate, e);
 		}
-		System.setProperty(DATA_DIR_PROPERTY, dataDir.toString());
-		return dataDir;
+		dataDir = candidate;
+		System.setProperty(DATA_DIR_PROPERTY, candidate.toString());
+		return candidate;
 	}
 
 	public static Path dataDir() {
@@ -74,6 +77,12 @@ public final class AppPaths {
 	}
 
 	private static Path resolve() {
+		// Tests and embedders can pin the folder before the first call. Honouring it also
+		// keeps --self-test and the portable builds isolated when the launcher sets it.
+		String override = System.getProperty(DATA_DIR_PROPERTY);
+		if (override != null && !override.isBlank()) {
+			return Paths.get(override).toAbsolutePath().normalize();
+		}
 		String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
 		String home = System.getProperty("user.home");
 		if (os.contains("win")) {

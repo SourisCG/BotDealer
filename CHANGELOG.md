@@ -1,7 +1,57 @@
 # Changelog
 
+> 🇪🇸 **Resumen:** este archivo sigue Keep a Changelog. La sección *Unreleased* resume la
+> pasada de pruebas, correcciones, optimizaciones y documentación bilingüe. Las entradas
+> históricas se conservan como registro; cuando una función anunciada nunca llegó a
+> existir (por ejemplo, vincular una cuenta de YouTube) se aclara en *Unreleased*.
+
 All notable changes to BotDealer are documented here.
 Format follows Keep a Changelog; versions follow semantic versioning.
+
+## [Unreleased]
+
+### Added
+
+- 726-test suite covering money, concurrency, Discord limits, UI wiring, TTS, music
+  engines, security and configuration. Two previous compile errors in the test sources
+  were fixed and the whole suite now passes.
+- Regression tests for process timeouts, cross-guild authorization, wallet/settings races,
+  settlement locking, voice path traversal, TTS ducking/lifecycle and command dispatch.
+- `docs/TESTING.md`, `docs/CONFIGURATION.md` and `docs/COMMANDS.md`.
+- `package-info.java` for every package and English Javadoc for the repository and public
+  service/config/security/util APIs.
+
+### Fixed
+
+- `ProcessRunner` now drains stdout and stderr concurrently, enforces its timeout while
+  the child is still running, kills descendants and restores the interrupt flag.
+- Event close/settle/cancel now verify the caller's guild; bets and settlement serialize on
+  a pessimistic event lock, so a bet can no longer slip in after the final transition.
+- Concurrent first wallet, guild-config and app-setting creation no longer fails on the
+  primary key; optimistic wallet retries are more resilient.
+- Voice ids are validated before becoming file names; `MediaCache` and yt-dlp downloads
+  cannot escape the media directory.
+- TTS ducks only after a clip is queued, restores the original volume once across
+  overlapping clips, keeps a muted guild muted, and shuts down idempotently.
+- UI controllers unsubscribe and stop timers when the view is replaced; slash commands run
+  off the JDA gateway thread; HTTP downloads clean up partial `.part` files.
+- Corrupted settings fall back to their defaults; text sanitizing is Unicode-safe and
+  case-insensitive for URLs; embed/message limits are clamped.
+- Encrypted secret writes use unique staging files, and the secrets directory is
+  owner-only on POSIX.
+
+### Changed
+
+- Spring Boot 4.2.0.
+- Two Piper voices ship in the installer (`es_MX-claude-high`, `en_US-amy-medium`).
+- Engine probes are cached, event lists use one batched bet query, and media/TTS caches are
+  pruned.
+- Documentation now reflects the shipped behavior: no CI workflow is present, no
+  release-checker runs, and YouTube account linking is not implemented.
+
+### Removed
+
+- Dormant YouTube account-linking references and the unused OAuth secret/method.
 
 ## [0.1.0] - 2026-09-22
 
@@ -54,7 +104,8 @@ First complete version: every planned phase is implemented, tested and verified.
     that plays through the same engine and queue as the Discord commands.
   - Engine card with versions, a verified in-place update and a shortcut to the folder.
   - YouTube account linking using Google's official device-code flow, with the refresh
-    token stored in the OS keychain.
+    token stored in the OS keychain. _(This UI was not present in the released tree; the
+    dormant code and docs were removed. See Unreleased.)_
 
 - Phase 4c: music slash commands.
   - `/play`, `/pause`, `/resume`, `/skip`, `/stop`, `/queue`, `/nowplaying`, `/volume`,
@@ -131,8 +182,9 @@ First complete version: every planned phase is implemented, tested and verified.
     the transaction.
 
 - Phase 2b: bundled voices and engines.
-  - `AssetFetcher` fills the jpackage input with three Piper voices plus yt-dlp and Deno,
-    reusing the application's own download and verification code.
+  - `AssetFetcher` fills the jpackage input with the bundled Piper voices (two in the
+    released build) plus yt-dlp and Deno, reusing the application's own download and
+    verification code.
   - `AssetSeeder` copies the bundled content into the writable data folder on first
     launch, because an installed app image is read-only and the engines must be able to
     update themselves.
@@ -143,7 +195,8 @@ First complete version: every planned phase is implemented, tested and verified.
     `--self-test` on the result.
   - `release.yml` builds `.rpm`, `.deb`, the Linux app image and the portable jar on
     Ubuntu, plus `.exe` and the Windows app image, self-tests both, writes `SHA256SUMS`
-    and publishes the release. Dry runs publish nothing.
+    and publishes the release. Dry runs publish nothing. _(The workflows were later
+    removed; the repository now has no CI workflow. See Unreleased.)_
 
 - Phase 2c: `--self-test`.
   - Boots Spring without JavaFX and checks the data folder, database, translations,
@@ -175,7 +228,8 @@ First complete version: every planned phase is implemented, tested and verified.
     checking `/users/@me` before anything is stored.
 
 - Phase 0: foundation.
-  - Spring Boot 4.0.6 on Java 25, JavaFX 25.0.4, JDA 6.7.0, JDAVE 0.1.8, udpqueue 0.2.12,
+  - Spring Boot 4.0.6 (current: 4.2.0) on Java 25, JavaFX 25.0.4, JDA 6.7.0, JDAVE 0.1.8,
+    udpqueue 0.2.12,
     opus-java 1.1.1, LavaPlayer 2.2.7, youtube-source v2 1.18.2, piper-jni 1.4.1,
     java-keyring 1.0.4, H2 and Lombok.
   - Correct Spring + JavaFX bootstrap: a plain main class, the Spring context in

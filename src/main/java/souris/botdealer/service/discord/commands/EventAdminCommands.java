@@ -99,7 +99,9 @@ public class EventAdminCommands extends AbstractCommandHandler {
 			case "create" -> create(event);
 			case "close" -> close(event);
 			case "settle" -> settle(event);
-			default -> cancel(event);
+			case "cancel" -> cancel(event);
+			default -> throw new IllegalArgumentException("Unknown event subcommand: "
+				+ event.getSubcommandName());
 		}
 	}
 
@@ -129,7 +131,18 @@ public class EventAdminCommands extends AbstractCommandHandler {
 		}
 
 		OptionMapping closesIn = event.getOption("closes_in_minutes");
-		Instant closesAt = closesIn == null ? null : Instant.now().plus(Duration.ofMinutes(closesIn.getAsLong()));
+		Instant closesAt = null;
+		if (closesIn != null) {
+			try {
+				long minutes = closesIn.getAsLong();
+				if (minutes <= 0) {
+					throw new BetValidationException("event.error.invalidClose");
+				}
+				closesAt = Instant.now().plus(Duration.ofMinutes(minutes));
+			} catch (java.time.DateTimeException | ArithmeticException e) {
+				throw new BetValidationException("event.error.invalidClose");
+			}
+		}
 
 		BetEvent created = events.create(new EventService.CreateRequest(guildId, event.getUser().getIdLong(),
 			event.getOption("title").getAsString(), "", mode, closesAt, null,
@@ -143,6 +156,7 @@ public class EventAdminCommands extends AbstractCommandHandler {
 
 	private void close(SlashCommandInteractionEvent event) {
 		long eventId = event.getOption("event").getAsLong();
+		requireGuild(event.getGuild().getIdLong(), eventId);
 		events.close(eventId);
 		event.reply(text(event, DiscordMessages.REPLY_EVENT_CLOSED, "#" + eventId)).setEphemeral(true).queue();
 		announcer.refresh(eventId);
@@ -152,6 +166,7 @@ public class EventAdminCommands extends AbstractCommandHandler {
 	private void settle(SlashCommandInteractionEvent event) {
 		long eventId = event.getOption("event").getAsLong();
 		long winner = event.getOption("winner").getAsLong();
+		requireGuild(event.getGuild().getIdLong(), eventId);
 		EventService.SettlementReport report = events.settle(eventId, winner);
 
 		event.reply(text(event, DiscordMessages.REPLY_EVENT_SETTLED, "#" + eventId, report.winnerCount(),
@@ -164,6 +179,7 @@ public class EventAdminCommands extends AbstractCommandHandler {
 
 	private void cancel(SlashCommandInteractionEvent event) {
 		long eventId = event.getOption("event").getAsLong();
+		requireGuild(event.getGuild().getIdLong(), eventId);
 		EventService.SettlementReport report = events.cancel(eventId);
 
 		event.reply(text(event, DiscordMessages.REPLY_EVENT_CANCELLED, "#" + eventId,
@@ -172,6 +188,15 @@ public class EventAdminCommands extends AbstractCommandHandler {
 		announcer.refresh(eventId);
 		uiEvents.publish(new UiEvents.EventChanged(eventId));
 		uiEvents.publish(new UiEvents.EconomyChanged(event.getGuild().getIdLong()));
+	}
+
+	/** Refuses to touch an event that belongs to another guild. */
+	private void requireGuild(long guildId, long eventId) {
+		BetEvent stored = events.find(eventId)
+			.orElseThrow(() -> new BetValidationException("event.error.notFound"));
+		if (stored.getGuildId() != guildId) {
+			throw new BetValidationException("bet.error.wrongGuild");
+		}
 	}
 
 	/** Parses a comma-separated odds list such as {@code 2.0,3.5,1.8}. */

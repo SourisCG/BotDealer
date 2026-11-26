@@ -23,6 +23,7 @@ import souris.botdealer.service.economy.WalletService;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
 import souris.botdealer.settings.MusicEngine;
+import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 
 /**
@@ -31,7 +32,7 @@ import souris.botdealer.ui.UiSelectionModel;
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
-public class DashboardController {
+public class DashboardController implements UiLifecycle {
 
 	@FXML
 	private Label titleLabel;
@@ -61,6 +62,7 @@ public class DashboardController {
 	private final UiSelectionModel selection;
 	private final WalletService wallets;
 	private final EventQueryService events;
+	private final Runnable unsubscribe;
 
 	public DashboardController(I18nService i18n, AppSettingsService settings, SecretService secrets,
 			DiscordBotService bot, UiSelectionModel selection, WalletService wallets,
@@ -72,12 +74,17 @@ public class DashboardController {
 		this.selection = selection;
 		this.wallets = wallets;
 		this.events = events;
-		uiEvents.subscribe(event -> {
+		this.unsubscribe = uiEvents.subscribe(event -> {
 			if (event instanceof UiEvents.BotStatusChanged || event instanceof UiEvents.EconomyChanged
 					|| event instanceof UiEvents.EventChanged) {
 				refresh();
 			}
 		});
+	}
+
+	@Override
+	public void dispose() {
+		unsubscribe.run();
 	}
 
 	public void initialize() {

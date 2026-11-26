@@ -4,8 +4,15 @@
 package souris.botdealer.settings;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -119,5 +126,93 @@ class AppSettingsServiceTest {
 		assertEquals("ficha", settings.get(AppSettingKey.CURRENCY_SINGULAR));
 		assertEquals("fichas", settings.get(AppSettingKey.CURRENCY_PLURAL));
 		assertEquals(500, settings.getInt(AppSettingKey.STARTING_BALANCE));
+	}
+
+	@Test
+	void findDistinguishesMissingAndBlankFromStoredValues() {
+		assertTrue(settings.find(AppSettingKey.CURRENCY_SINGULAR).isEmpty());
+
+		settings.set(AppSettingKey.CURRENCY_SINGULAR, "   ");
+		assertTrue(settings.find(AppSettingKey.CURRENCY_SINGULAR).isEmpty());
+
+		settings.set(AppSettingKey.CURRENCY_SINGULAR, "ficha");
+		assertEquals("ficha", settings.find(AppSettingKey.CURRENCY_SINGULAR).orElseThrow());
+	}
+
+	@Test
+	void survivesCorruptedDecimalsDoublesAndIntOverflow() {
+		settings.set(AppSettingKey.TTS_SPEED, "fast");
+		assertEquals(1.0, settings.getDouble(AppSettingKey.TTS_SPEED));
+
+		settings.set(AppSettingKey.RAKE_PERCENT, "invalid-decimal");
+		assertEquals(0, settings.getDecimal(AppSettingKey.RAKE_PERCENT).compareTo(BigDecimal.ZERO));
+
+		settings.set(AppSettingKey.STARTING_BALANCE, "2147483648");
+		assertEquals(100, settings.getInt(AppSettingKey.STARTING_BALANCE));
+
+		settings.set(AppSettingKey.STARTING_BALANCE, "12.5");
+		assertEquals(100, settings.getInt(AppSettingKey.STARTING_BALANCE));
+	}
+
+	@Test
+	void fallsBackToDefaultWhenBooleanOrDoubleValueIsCorruptedOrNonFinite() {
+		settings.set(AppSettingKey.TTS_ENABLED, "not-a-boolean");
+		assertTrue(settings.getBoolean(AppSettingKey.TTS_ENABLED),
+			"corrupted boolean must fall back to key default ('true'), not silently become false");
+
+		settings.set(AppSettingKey.TTS_SPEED, "NaN");
+		assertEquals(1.0, settings.getDouble(AppSettingKey.TTS_SPEED),
+			"NaN must fall back to key default ('1.0')");
+
+		settings.set(AppSettingKey.TTS_SPEED, "Infinity");
+		assertEquals(1.0, settings.getDouble(AppSettingKey.TTS_SPEED),
+			"Infinity must fall back to key default ('1.0')");
+	}
+
+	@Test
+	void setNullStoresBlankAndDeleteAllWipesEverything() {
+		settings.set(AppSettingKey.CURRENCY_SINGULAR, "ficha");
+		settings.set(AppSettingKey.CURRENCY_SINGULAR, null);
+		assertTrue(settings.find(AppSettingKey.CURRENCY_SINGULAR).isEmpty());
+		assertEquals("chorizo", settings.get(AppSettingKey.CURRENCY_SINGULAR));
+
+		settings.set(AppSettingKey.CURRENCY_PLURAL, "fichas");
+		settings.deleteAll();
+		assertEquals(0, repository.count());
+	}
+
+	@Test
+	void languageMappingHandlesRegionalSpanishAndUnsupportedLocales() {
+		settings.setLanguage(Locale.of("es", "MX"));
+		assertEquals("es", settings.getLanguage().getLanguage());
+
+		settings.setLanguage(Locale.FRENCH);
+		assertEquals("en", settings.getLanguage().getLanguage());
+	}
+
+	@Test
+	void handlesConcurrentFirstWritesToSameKeyWithoutPrimaryKeyConflict() throws Exception {
+		int threads = 6;
+		CyclicBarrier barrier = new CyclicBarrier(threads);
+		ExecutorService pool = Executors.newFixedThreadPool(threads);
+		try {
+			List<Callable<Void>> tasks = new ArrayList<>();
+			for (int i = 0; i < threads; i++) {
+				int index = i;
+				tasks.add(() -> {
+					barrier.await();
+					settings.set(AppSettingKey.CURRENCY_SINGULAR, "currency-" + index);
+					return null;
+				});
+			}
+			List<Future<Void>> futures = pool.invokeAll(tasks);
+			for (Future<Void> future : futures) {
+				future.get();
+			}
+			assertEquals(1, repository.count());
+			assertTrue(settings.get(AppSettingKey.CURRENCY_SINGULAR).startsWith("currency-"));
+		} finally {
+			pool.shutdownNow();
+		}
 	}
 }

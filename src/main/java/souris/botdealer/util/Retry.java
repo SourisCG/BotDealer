@@ -5,9 +5,12 @@ package souris.botdealer.util;
 
 import java.util.function.Supplier;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 /**
@@ -22,8 +25,8 @@ public final class Retry {
 
 	private static final Logger log = LoggerFactory.getLogger(Retry.class);
 
-	private static final int DEFAULT_ATTEMPTS = 4;
-	private static final long BASE_BACKOFF_MILLIS = 25;
+	private static final int DEFAULT_ATTEMPTS = 10;
+	private static final long BASE_BACKOFF_MILLIS = 20;
 
 	private Retry() {
 	}
@@ -44,7 +47,8 @@ public final class Retry {
 				lastFailure = e;
 				if (attempt < maxAttempts) {
 					log.debug("Optimistic lock conflict, retrying ({}/{})", attempt, maxAttempts);
-					sleep(BASE_BACKOFF_MILLIS * attempt);
+					long jitter = ThreadLocalRandom.current().nextLong(BASE_BACKOFF_MILLIS);
+					sleep(BASE_BACKOFF_MILLIS * attempt + jitter);
 				}
 			}
 		}
@@ -54,11 +58,18 @@ public final class Retry {
 		throw new IllegalStateException("Retry loop exited without result (maxAttempts=" + maxAttempts + ")");
 	}
 
-	/** True when the failure (or any cause) is an optimistic locking conflict. */
+	/**
+	 * True when the failure (or any cause) is a retryable write conflict.
+	 *
+	 * <p>Besides optimistic locking, a unique-constraint hit is also a race: two threads
+	 * creating the same wallet or setting at the same time. Retrying the whole
+	 * transaction then finds the row the winner committed.</p>
+	 */
 	public static boolean isConflict(Throwable throwable) {
 		for (Throwable current = throwable; current != null; current = current.getCause()) {
 			if (current instanceof OptimisticLockingFailureException
-					|| current instanceof OptimisticLockException) {
+					|| current instanceof OptimisticLockException
+					|| current instanceof DataIntegrityViolationException) {
 				return true;
 			}
 			if (current.getCause() == current) {

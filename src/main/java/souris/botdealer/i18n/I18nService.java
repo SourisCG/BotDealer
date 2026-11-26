@@ -33,6 +33,14 @@ public class I18nService {
 	public static final Locale SPANISH = Locale.of("es");
 	private static final String BUNDLE_BASE = "i18n/messages";
 
+	/**
+	 * Never fall back to the JVM default locale: an explicit English lookup must stay
+	 * English even when the host is configured in Spanish, and an unsupported locale must
+	 * fall back to the English root bundle.
+	 */
+	private static final ResourceBundle.Control NO_DEFAULT_FALLBACK =
+		ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
+
 	private final ObjectProperty<Locale> locale = new SimpleObjectProperty<>(detectDefault());
 	private final java.util.Map<String, ResourceBundle> bundles = new java.util.concurrent.ConcurrentHashMap<>();
 	private volatile ResourceBundle bundle;
@@ -110,7 +118,9 @@ public class I18nService {
 
 	private static ResourceBundle loadBundle(Locale locale) {
 		// Java 9+ reads .properties resource bundles as UTF-8 by default, so Spanish
-		// accents need no custom ResourceBundle.Control.
-		return ResourceBundle.getBundle(BUNDLE_BASE, locale);
+		// accents need no custom encoding control. The no-fallback control is what keeps
+		// an explicit English lookup from silently resolving through the Spanish default.
+		return ResourceBundle.getBundle(BUNDLE_BASE, locale, I18nService.class.getClassLoader(),
+			NO_DEFAULT_FALLBACK);
 	}
 }

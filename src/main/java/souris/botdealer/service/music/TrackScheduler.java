@@ -6,8 +6,10 @@ package souris.botdealer.service.music;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayer;
@@ -41,8 +43,8 @@ public class TrackScheduler extends AudioEventAdapter {
 	private final Deque<AudioTrack> queue = new ArrayDeque<>();
 	private final Object lock = new Object();
 
-	private RepeatMode repeat = RepeatMode.OFF;
-	private boolean shuffle;
+	private volatile RepeatMode repeat = RepeatMode.OFF;
+	private volatile boolean shuffle;
 
 	public TrackScheduler(long guildId, AudioPlayer player, int maxQueueSize, Consumer<Object> eventSink) {
 		this.guildId = guildId;
@@ -61,7 +63,9 @@ public class TrackScheduler extends AudioEventAdapter {
 	public boolean enqueue(AudioTrack track) {
 		int position;
 		synchronized (lock) {
-			if (player.getPlayingTrack() != null || player.isPaused()) {
+			// A paused player with no track is idle: stop() leaves the pause flag set,
+			// so keying off isPaused() would strand the next track in the queue forever.
+			if (player.getPlayingTrack() != null) {
 				if (queue.size() >= maxQueueSize) {
 					return false;
 				}
@@ -82,7 +86,7 @@ public class TrackScheduler extends AudioEventAdapter {
 	public void next() {
 		AudioTrack next;
 		synchronized (lock) {
-			next = queue.pollFirst();
+			next = pollNext();
 			if (next == null) {
 				player.stopTrack();
 				eventSink.accept(new MusicEvents.PlaybackStopped(guildId));
@@ -92,6 +96,21 @@ public class TrackScheduler extends AudioEventAdapter {
 		}
 		player.playTrack(next);
 		eventSink.accept(new MusicEvents.QueueChanged(guildId, size()));
+	}
+
+	/** Picks the next track, honouring shuffle. Must be called while holding the lock. */
+	private AudioTrack pollNext() {
+		if (!shuffle || queue.size() <= 1) {
+			return queue.pollFirst();
+		}
+		int target = ThreadLocalRandom.current().nextInt(queue.size());
+		Iterator<AudioTrack> iterator = queue.iterator();
+		for (int index = 0; index < target; index++) {
+			iterator.next();
+		}
+		AudioTrack chosen = iterator.next();
+		iterator.remove();
+		return chosen;
 	}
 
 	/** Empties the queue; the current track keeps playing unless {@code stopCurrent}. */

@@ -30,6 +30,7 @@ import souris.botdealer.service.discord.UiEvents;
 import souris.botdealer.service.economy.GuildConfigService;
 import souris.botdealer.ui.FxViewLoader;
 import souris.botdealer.ui.dialogs.EventEditorController;
+import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiUtils;
 import souris.botdealer.util.Money;
@@ -43,7 +44,7 @@ import souris.botdealer.util.Money;
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
-public class EventsController {
+public class EventsController implements UiLifecycle {
 
 	private static final DateTimeFormatter CLOSE_FORMAT =
 		DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
@@ -104,6 +105,7 @@ public class EventsController {
 	private final GuildConfigService guildConfig;
 	private final UiSelectionModel selection;
 	private final FxViewLoader viewLoader;
+	private final Runnable unsubscribe;
 
 	public EventsController(I18nService i18n, EventQueryService queries, EventService events,
 			EventAnnouncer announcer, GuildConfigService guildConfig, UiSelectionModel selection,
@@ -115,11 +117,16 @@ public class EventsController {
 		this.guildConfig = guildConfig;
 		this.selection = selection;
 		this.viewLoader = viewLoader;
-		uiEvents.subscribe(event -> {
+		this.unsubscribe = uiEvents.subscribe(event -> {
 			if (event instanceof UiEvents.EventChanged) {
 				refresh();
 			}
 		});
+	}
+
+	@Override
+	public void dispose() {
+		unsubscribe.run();
 	}
 
 	public void initialize() {
@@ -164,7 +171,7 @@ public class EventsController {
 	@FXML
 	private void refresh() {
 		selection.selectedGuildId().ifPresentOrElse(guildId -> {
-			var views = queries.listByGuild(guildId).stream().map(queries::toView).toList();
+			var views = queries.viewsOf(queries.listByGuild(guildId));
 			eventTable.setItems(FXCollections.observableArrayList(views));
 			if (!views.isEmpty() && eventTable.getSelectionModel().getSelectedItem() == null) {
 				eventTable.getSelectionModel().selectFirst();

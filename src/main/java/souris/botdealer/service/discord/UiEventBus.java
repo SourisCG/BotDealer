@@ -25,9 +25,33 @@ public class UiEventBus {
 	private static final Logger log = LoggerFactory.getLogger(UiEventBus.class);
 
 	private final List<Consumer<Object>> listeners = new CopyOnWriteArrayList<>();
+	private final boolean forceInline;
 
-	public void subscribe(Consumer<Object> listener) {
+	public UiEventBus() {
+		this(false);
+	}
+
+	private UiEventBus(boolean forceInline) {
+		this.forceInline = forceInline;
+	}
+
+	/**
+	 * Bus that always delivers synchronously. Tests use it to avoid depending on whether
+	 * the JavaFX toolkit happens to be running in the same JVM; production always uses the
+	 * default constructor so UI mutations stay on the FX thread.
+	 */
+	public static UiEventBus inlineForTests() {
+		return new UiEventBus(true);
+	}
+
+	/**
+	 * Registers a listener.
+	 *
+	 * @return a token that removes it; controllers call it when their view is replaced
+	 */
+	public Runnable subscribe(Consumer<Object> listener) {
 		listeners.add(listener);
+		return () -> listeners.remove(listener);
 	}
 
 	public void publish(Object event) {
@@ -36,13 +60,18 @@ public class UiEventBus {
 				try {
 					listener.accept(event);
 				} catch (RuntimeException e) {
-					log.warn("UI listener failed for {}: {}", event.getClass().getSimpleName(), e.toString());
+					String type = event == null ? "null" : event.getClass().getSimpleName();
+					log.warn("UI listener failed for {}: {}", type, e.toString());
 				}
 			}
 		});
 	}
 
-	private static void runOnFxThread(Runnable action) {
+	private void runOnFxThread(Runnable action) {
+		if (forceInline) {
+			action.run();
+			return;
+		}
 		try {
 			if (Platform.isFxApplicationThread()) {
 				action.run();

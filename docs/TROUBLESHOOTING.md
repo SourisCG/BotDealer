@@ -14,7 +14,7 @@ token-shaped text redacted, so it is safe to share.
 | `No Discord token is configured` | Nothing stored yet. | Paste it in **Settings**, press *Test connection*. |
 | `Discord rejected the token` | Token is incomplete, or was regenerated. | Copy the whole value again from the Developer Portal. |
 | `Message Content intent is not enabled` | Read-aloud is on but the intent is off. | Enable **Message Content Intent** in the Developer Portal, or turn read-aloud off. |
-| `Could not reach Discord` | Network, firewall or proxy. | Check the connection; a proxy can be set in `config/application.properties`. |
+| `Could not reach Discord` | Network, firewall or proxy. | Check the connection; set a JVM proxy such as `-Dhttps.proxyHost=… -Dhttps.proxyPort=…` (for example in `JAVA_TOOL_OPTIONS`). |
 
 ## Commands do not appear in Discord
 
@@ -39,17 +39,18 @@ Commands are registered per guild when the bot sees the server. If they are miss
 |---|---|
 | `I could not find anything for that` | The search found nothing, or the link is not a video. |
 | `That could not be played` | The engine failed. Open **Music → Update engines** and try again. |
-| `Tracks are limited to N minutes` | The track exceeds the server limit. |
-| `The queue is full` | Raise the limit under **Servers**, or clear the queue. |
+| `Tracks are limited to N minutes` | The track exceeds the global length limit. |
+| `The queue is full` | Raise the queue limit in the settings, or clear the queue. |
 
 YouTube changes its internals regularly. The reinforced engine (yt-dlp) can be updated
 from the app; the direct engine needs a newer BotDealer release.
 
 ## "Sign in to confirm you're not a bot"
 
-YouTube sometimes wants proof that the client is human. Open **Music → YouTube account →
-Link account** and follow the device-code flow. The library recommends a throwaway account,
-and the dialog says so. The refresh token goes into your OS keychain.
+YouTube sometimes wants proof that the client is human. Account linking is **not available
+in this version**. Try **Music → Update engines** first; if YouTube still refuses, wait for
+a BotDealer release that updates the in-process engine. The Direct engine never invokes
+yt-dlp, but it is also the first to break when YouTube changes its internals.
 
 ## Speech does nothing
 
@@ -81,6 +82,14 @@ restart BotDealer.
 2. If the window never appears, check `<dataDir>/logs/botdealer.log`.
 3. As a last resort, **Settings → Reset application** (or delete `<dataDir>` by hand)
    returns the app to its first-run state.
+
+## Building or running the tests fails
+
+- The enforcer requires **JDK 25** and Maven 3.9+. Check `java -version` and `mvn -v`.
+- Use `-Dskip.assets=true` to avoid downloading the bundled voices/engines during tests.
+- A single class: `mvn -Dtest=BettingLifecycleTest test`.
+- FXML/controller mismatches only fail at load time; run the UI tests or open the screen.
+- The full suite must stay green (`mvn verify`); see [TESTING.md](TESTING.md).
 
 ## Reporting a bug
 

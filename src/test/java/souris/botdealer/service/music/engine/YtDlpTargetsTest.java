@@ -135,4 +135,125 @@ class YtDlpTargetsTest {
 	private static String keyOf(BetValidationException exception) {
 		return exception.messageKey();
 	}
+
+	@Test
+	void rejectsAdditionalFlagInjectionAndPathForms() {
+		for (String bad : List.of(
+			"--",
+			"-f best",
+			"  --postprocessor-args=ffmpeg:-i /etc/passwd  ",
+			"-x",
+			"//evil.example.com/path",
+			"ytsearch1:foo",
+			"scsearch:foo",
+			"javascript:alert(1)",
+			"data:text/plain,hello",
+			"C:\\Windows\\System32\\calc.exe",
+			"Re:Zero OST")) {
+			assertEquals("music.error.invalidQuery", keyOf(
+				assertThrows(BetValidationException.class, () -> YtDlpTargets.normalize(bad), bad)));
+		}
+	}
+
+	@Test
+	void rejectsNullBytesTabsCarriageReturnsAndEscInQueriesAndUrls() {
+		for (String bad : List.of(
+			"song\0name",
+			"https://youtu.be/dQw4w9WgXcQ\0",
+			"song\rname",
+			"song\tname",
+			"song\u001b[31mred",
+			"song\u007fname",
+			"https://www.youtube.com/watch?v=abc\ndef")) {
+			assertEquals("music.error.invalidQuery", keyOf(
+				assertThrows(BetValidationException.class, () -> YtDlpTargets.normalize(bad), bad)));
+		}
+	}
+
+	@Test
+	void enforcesExactFiveHundredCharBoundaryAfterStripping() {
+		String exact500 = "  " + "a".repeat(500) + "  ";
+		assertEquals("ytsearch1:" + "a".repeat(500), YtDlpTargets.normalize(exact500));
+
+		String over500 = "a".repeat(501);
+		assertEquals("music.error.queryTooLong", keyOf(
+			assertThrows(BetValidationException.class, () -> YtDlpTargets.normalize(over500))));
+	}
+
+	@Test
+	void validatesAllowedHostsStrictlyAndRejectsSpoofedOrWeirdUrls() {
+		for (String allowed : List.of(
+			"https://youtube.com/watch?v=dQw4w9WgXcQ",
+			"http://m.youtube.com/watch?v=dQw4w9WgXcQ",
+			"https://www.youtu.be/dQw4w9WgXcQ",
+			"HTTPS://WWW.YOUTUBE.COM/playlist?list=PL12345",
+			"https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL12345",
+			"https://www.youtube.com:443/watch?v=dQw4w9WgXcQ#t=10")) {
+			assertEquals(allowed, YtDlpTargets.normalize(allowed));
+		}
+
+		for (String unsupported : List.of(
+			"https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ",
+			"https://evil-youtu.be/dQw4w9WgXcQ",
+			"https://notyoutube.com/watch?v=dQw4w9WgXcQ",
+			"http://127.0.0.1:8080/audio.mp3",
+			"http://[::1]/audio.mp3",
+			"https:///watch?v=dQw4w9WgXcQ")) {
+			assertEquals("music.error.unsupportedHost", keyOf(
+				assertThrows(BetValidationException.class, () -> YtDlpTargets.normalize(unsupported), unsupported)));
+		}
+
+		assertEquals("music.error.invalidQuery", keyOf(
+			assertThrows(BetValidationException.class,
+				() -> YtDlpTargets.normalize("https://www.youtube.com/watch?v=bad space"))));
+	}
+
+	@Test
+	void videoIdHandlesQueryOrderingLengthsAndWeirdInputs() {
+		assertEquals("dQw4w9WgXcQ",
+			YtDlpTargets.videoId("https://www.youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=30").orElseThrow());
+		assertEquals("dQw4w9WgXcQ",
+			YtDlpTargets.videoId("https://youtu.be/dQw4w9WgXcQ?si=abcdef").orElseThrow());
+		assertTrue(YtDlpTargets.videoId("https://www.youtube.com/watch?v=short").isEmpty());
+		assertTrue(YtDlpTargets.videoId("https://www.youtube.com/watch?v=" + "a".repeat(21)).isEmpty());
+		assertTrue(YtDlpTargets.videoId("https://www.youtube.com/watch?v=bad$id!").isEmpty());
+		assertTrue(YtDlpTargets.videoId("not a valid uri ::: ").isEmpty());
+	}
+
+	@Test
+	void looksLikeUrlHandlesNullBlankAndLeadingWhitespace() {
+		assertTrue(!YtDlpTargets.looksLikeUrl(null));
+		assertTrue(!YtDlpTargets.looksLikeUrl("   "));
+		assertTrue(YtDlpTargets.looksLikeUrl("  https://youtu.be/abc123  "));
+	}
+
+	@Test
+	void commandBuilderBuildsDownloadAndVersionCommandsAndPathsFlags(@TempDir Path tempDir) {
+		Path ytDlp = tempDir.resolve("yt-dlp");
+		Path deno = tempDir.resolve("deno");
+		Path cacheDir = tempDir.resolve("cache");
+		YtDlpPaths paths = new YtDlpPaths(ytDlp, deno, null, cacheDir);
+
+		assertTrue(paths.hasYtDlp());
+		assertTrue(paths.hasDeno());
+		assertTrue(!new YtDlpPaths(null, null, null, cacheDir).hasYtDlp());
+		assertTrue(!new YtDlpPaths(ytDlp, null, null, cacheDir).hasDeno());
+
+		List<String> downloadArgs = YtDlpCommandBuilder.downloadAudio(paths, "ytsearch1:daft punk", "track1");
+		int separator = downloadArgs.indexOf("--");
+		assertTrue(separator > 0);
+		assertEquals("ytsearch1:daft punk", downloadArgs.get(separator + 1));
+		assertEquals(downloadArgs.size() - 1, separator + 1);
+		assertTrue(downloadArgs.contains("--no-playlist"));
+		assertTrue(downloadArgs.contains("--no-progress"));
+		assertTrue(downloadArgs.contains("--no-colors"));
+		assertEquals(cacheDir.resolve("track1.%(ext)s").toString(),
+			downloadArgs.get(downloadArgs.indexOf("-o") + 1));
+		assertEquals("after_move:filepath", downloadArgs.get(downloadArgs.indexOf("--print") + 1));
+
+		assertEquals(List.of(ytDlp.toString(), "--version", "--ignore-config"),
+			YtDlpCommandBuilder.version(ytDlp));
+		assertEquals(List.of(deno.toString(), "--version"),
+			YtDlpCommandBuilder.denoVersion(deno));
+	}
 }

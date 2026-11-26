@@ -4,7 +4,9 @@
 package souris.botdealer.service.tts;
 
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -40,6 +42,9 @@ public class TtsService {
 	private final AppSettingsService settings;
 	private final UiEventBus uiEvents;
 	private final ScheduledExecutorService scheduler;
+
+	/** Per-guild duck depth, so overlapping clips restore the original volume once. */
+	private final Map<Long, DuckState> ducks = new ConcurrentHashMap<>();
 
 	public TtsService(PiperTtsEngine engine, VoiceRegistry voices, TtsTextSanitizer sanitizer,
 			MusicService music, AppSettingsService settings, UiEventBus uiEvents,
@@ -131,15 +136,16 @@ public class TtsService {
 		try {
 			Path wav = engine.synthesize(text, voice, speed);
 			boolean duck = settings.getBoolean(AppSettingKey.TTS_DUCK);
-			int previousVolume = music.volume(guildId);
-			if (duck) {
-				int ducked = Math.max(1, previousVolume * settings.getInt(AppSettingKey.TTS_DUCK_PERCENT) / 100);
-				music.setVolume(guildId, ducked);
-			}
+			int duckPercent = settings.getInt(AppSettingKey.TTS_DUCK_PERCENT);
 			music.enqueueLocalFile(guildId, wav, track -> {
+				// Duck only once the track is actually in the queue. If loading fails
+				// asynchronously, onQueued never runs and the music was never lowered.
+				if (duck) {
+					duck(guildId, duckPercent);
+				}
 				uiEvents.publish(new TtsEvents.SpeechQueued(guildId, text, track.getDuration()));
 				if (duck) {
-					scheduler.schedule(() -> music.setVolume(guildId, previousVolume),
+					scheduler.schedule(() -> unduck(guildId),
 						track.getDuration() + UNDUCK_MARGIN_MILLIS, TimeUnit.MILLISECONDS);
 				}
 			});
@@ -149,6 +155,39 @@ public class TtsService {
 		} catch (Exception e) {
 			log.error("Unexpected speech failure in guild {}: {}", guildId, e.toString());
 			uiEvents.publish(new TtsEvents.SpeechFailed(guildId, "tts.error.failed", ""));
+		}
+	}
+
+	/** Lowers the music once per active speech clip, remembering the pre-duck volume. */
+	private void duck(long guildId, int percent) {
+		DuckState state = ducks.computeIfAbsent(guildId, id -> new DuckState(music.volume(id)));
+		synchronized (state) {
+			if (state.active++ == 0) {
+				music.setVolume(guildId, state.original * percent / 100);
+			}
+		}
+	}
+
+	/** Restores the volume when the last overlapping clip ends. */
+	private void unduck(long guildId) {
+		DuckState state = ducks.get(guildId);
+		if (state == null) {
+			return;
+		}
+		synchronized (state) {
+			if (--state.active <= 0) {
+				ducks.remove(guildId, state);
+				music.setVolume(guildId, state.original);
+			}
+		}
+	}
+
+	private static final class DuckState {
+		private final int original;
+		private int active;
+
+		private DuckState(int original) {
+			this.original = original;
 		}
 	}
 

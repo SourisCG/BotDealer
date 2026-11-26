@@ -87,14 +87,22 @@ public class EconomyAdminCommands extends AbstractCommandHandler {
 				yield text(event, DiscordMessages.REPLY_ECONOMY_REMOVED, target.getEffectiveName(),
 					money(event, amount), money(event, wallet.getBalance()));
 			}
-			default -> {
+			case "set" -> {
+				BigDecimal targetBalance = Money.normalize(amount);
+				if (targetBalance.signum() < 0) {
+					throw new IllegalArgumentException("A balance cannot be negative");
+				}
 				Wallet current = wallets.getOrCreate(guildId, target.getIdLong(), target.getEffectiveName());
-				BigDecimal delta = Money.normalize(amount).subtract(Money.normalize(current.getBalance()));
-				Wallet wallet = wallets.adjust(guildId, target.getIdLong(), target.getEffectiveName(), delta,
-					event.getUser().getIdLong());
+				BigDecimal delta = targetBalance.subtract(Money.normalize(current.getBalance()));
+				Wallet wallet = delta.signum() == 0
+					? current
+					: wallets.adjust(guildId, target.getIdLong(), target.getEffectiveName(), delta,
+						event.getUser().getIdLong());
 				yield text(event, DiscordMessages.REPLY_ECONOMY_SET, target.getEffectiveName(),
 					money(event, wallet.getBalance()));
 			}
+			default -> throw new IllegalArgumentException("Unknown economy subcommand: "
+				+ event.getSubcommandName());
 		};
 
 		event.reply(reply).setEphemeral(true).queue();

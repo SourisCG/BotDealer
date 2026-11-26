@@ -8,7 +8,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import javafx.fxml.FXML;
-import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -29,6 +28,7 @@ import souris.botdealer.settings.AppSettingsService;
 import souris.botdealer.settings.MusicEngine;
 import souris.botdealer.ui.FxViewLoader;
 import souris.botdealer.ui.Section;
+import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiRouter;
 
 /**
@@ -40,7 +40,7 @@ import souris.botdealer.ui.UiRouter;
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
-public class MainShellController {
+public class MainShellController implements UiLifecycle {
 
 	@FXML
 	private VBox navBox;
@@ -70,8 +70,9 @@ public class MainShellController {
 	private final UiRouter router;
 	private final DiscordBotService bot;
 
-	private final Map<Section, Parent> cache = new EnumMap<>(Section.class);
+	private final Map<Section, FxViewLoader.LoadedView> cache = new EnumMap<>(Section.class);
 	private final Map<Section, Button> navButtons = new EnumMap<>(Section.class);
+	private final Runnable unsubscribe;
 
 	public MainShellController(FxViewLoader viewLoader, I18nService i18n, AppSettingsService settings,
 			SecretService secrets, UiRouter router, DiscordBotService bot, UiEventBus uiEvents) {
@@ -81,11 +82,22 @@ public class MainShellController {
 		this.secrets = secrets;
 		this.router = router;
 		this.bot = bot;
-		uiEvents.subscribe(event -> {
+		this.unsubscribe = uiEvents.subscribe(event -> {
 			if (event instanceof UiEvents.BotStatusChanged) {
 				refreshBotStatus();
 			}
 		});
+	}
+
+	@Override
+	public void dispose() {
+		unsubscribe.run();
+		for (FxViewLoader.LoadedView loaded : cache.values()) {
+			if (loaded.controller() instanceof UiLifecycle lifecycle) {
+				lifecycle.dispose();
+			}
+		}
+		cache.clear();
 	}
 
 	public void initialize() {
@@ -116,12 +128,12 @@ public class MainShellController {
 		navButtons.forEach((candidate, button) ->
 			button.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("selected"), candidate == section));
 
-		Parent root = cache.computeIfAbsent(section, this::loadSection);
-		contentArea.getChildren().setAll(root);
+		FxViewLoader.LoadedView loaded = cache.computeIfAbsent(section, this::loadSection);
+		contentArea.getChildren().setAll(loaded.root());
 	}
 
-	private Parent loadSection(Section section) {
-		return viewLoader.load(section.fxmlPath());
+	private FxViewLoader.LoadedView loadSection(Section section) {
+		return viewLoader.loadWithController(section.fxmlPath());
 	}
 
 	// ---------------------------------------------------------------- bot control

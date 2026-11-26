@@ -5,6 +5,7 @@ package souris.botdealer.service.music;
 
 import java.util.List;
 
+import jakarta.annotation.PreDestroy;
 import com.sedmelluq.discord.lavaplayer.player.AudioLoadResultHandler;
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.player.DefaultAudioPlayerManager;
@@ -44,7 +45,6 @@ public class DirectLoaderImpl implements DirectLoader {
 	private static final int PLAYLIST_PAGE_LIMIT = 10;
 
 	private final DefaultAudioPlayerManager playerManager;
-	private final dev.lavalink.youtube.YoutubeAudioSourceManager youtubeSource;
 	private final boolean available;
 
 	public DirectLoaderImpl() {
@@ -67,7 +67,6 @@ public class DirectLoaderImpl implements DirectLoader {
 			log.error("Could not register the YouTube source; music will not resolve: {}", t.toString());
 			created = null;
 		}
-		this.youtubeSource = created;
 		this.available = created != null;
 	}
 
@@ -88,17 +87,13 @@ public class DirectLoaderImpl implements DirectLoader {
 			.toList();
 	}
 
-	/** The live YouTube source manager, used by the account-linking flow. */
-	public java.util.Optional<dev.lavalink.youtube.YoutubeAudioSourceManager> youtubeSource() {
-		return java.util.Optional.ofNullable(youtubeSource);
-	}
-
 	/** The manager the guild players are created from. */
 	public AudioPlayerManager playerManager() {
 		return playerManager;
 	}
 
 	/** Releases the loader threads when the application shuts down. */
+	@PreDestroy
 	public void shutdown() {
 		playerManager.shutdown();
 	}

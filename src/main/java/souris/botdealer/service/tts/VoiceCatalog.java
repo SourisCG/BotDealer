@@ -95,8 +95,8 @@ public class VoiceCatalog {
 	private static CatalogVoice parse(JsonNode node) {
 		String id = node.path("id").asText("");
 		String baseUrl = node.path("baseUrl").asText("");
-		if (id.isBlank() || baseUrl.isBlank()) {
-			log.warn("Skipping a catalog entry without id or baseUrl");
+		if (id.isBlank() || baseUrl.isBlank() || !VoiceIds.isSafe(id)) {
+			log.warn("Skipping a catalog entry without a safe id or baseUrl: '{}'", id);
 			return null;
 		}
 		return new CatalogVoice(id, node.path("displayName").asText(id),

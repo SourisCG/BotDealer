@@ -26,14 +26,18 @@ That value is the password of your bot:
 
 ## 3. Intents
 
-BotDealer needs two intents, both enabled by default:
+BotDealer always requests:
 
-- **Server Members Intent** — not required, but enabling it makes member names appear
-  correctly in the wallet list.
-- **Message Content Intent** — *only* needed for reading messages aloud in a voice
-  channel. It is a **privileged** intent: enable it under **Bot → Privileged Gateway
-  Intents** before turning read-aloud on. BotDealer does not request it unless read-aloud
-  is enabled, because asking for a disabled privileged intent makes the login fail.
+- **Guild Messages**
+- **Guild Voice States**
+
+Both are non-privileged and enabled by default. **Server Members** is not requested.
+
+**Message Content Intent** is needed *only* for reading messages aloud in a voice channel.
+It is a **privileged** intent: enable it under **Bot → Privileged Gateway Intents** before
+turning read-aloud on. BotDealer does not request it unless read-aloud is enabled, because
+asking for a disabled privileged intent makes the login fail. If you enable read-aloud at
+runtime, reconnect the bot for the intent to take effect.
 
 ## 4. Invite the bot
 
@@ -80,5 +84,6 @@ Administrative commands (`/event`, `/economy`) require one of:
 The person running BotDealer is deliberately not special-cased: installing the bot on
 someone else's server must not let its operator hand out that server's currency.
 
-Music control (`/skip`, `/stop`, …) requires being in the same voice channel as the bot,
-holding the configured **DJ role**, or having Manage Server.
+Music control (`/skip`, `/stop`, …) requires being in the same voice channel as the bot or
+having Manage Server/Administrator. `/tts on`, `/tts off` and `/tts voice` change global
+settings and require the same manager check as `/event` and `/economy`.

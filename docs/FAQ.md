@@ -26,7 +26,8 @@ Only its last four characters, to identify which one is stored. That is intentio
 
 **Does the bot work in several servers at once?**
 Yes. Each server has its own wallets, events and settings, and the bot handles them
-independently. Music and speech are per server too.
+independently. Music is per server; the speech voice, read-aloud flag and ducking are
+global application settings.
 
 **Do I need to install anything else?**
 No. The installers bundle their own Java runtime, the music engines and the speech voices.
@@ -47,8 +48,8 @@ Fixed odds are frozen per bet: editing an option later cannot change what an exi
 is worth.
 
 **Why is the installer so large?**
-Because nothing is downloaded behind your back: the Java runtime, three speech voices
-(~208 MB) and the music engines (~120 MB) are all inside. `-Dskip.assets=true` builds a
+Because nothing is downloaded behind your back: the Java runtime, two speech voices
+(~126 MB) and the music engines (~120 MB) are all inside. `-Dskip.assets=true` builds a
 much smaller installer that fetches the engines and voices on first use.
 
 **Does it work offline?**

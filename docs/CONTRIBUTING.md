@@ -1,7 +1,7 @@
 # Contributing
 
 > 🇪🇸 **Resumen:** el proyecto se compila con Java 25 y Maven. Antes de mandar cambios,
-> corré `mvn verify` (215 pruebas) y, si tocás pantallas, abrí cada sección una vez. Los
+> corré `mvn verify` (726 pruebas) y, si tocás pantallas, abrí cada sección una vez. Los
 > commits siguen el estilo del repositorio: mensajes cortos y descriptivos.
 
 ## Getting started
@@ -18,7 +18,7 @@ Maven 3.9+.
 
 ## Before you open a pull request
 
-1. `mvn verify` must pass. It runs 215 tests, including guards that are easy to forget:
+1. `mvn verify` must pass. It runs 726 tests, including guards that are easy to forget:
    - translation key parity between English and Spanish,
    - every `%key` used in FXML existing in both bundles,
    - every translation key used in Java existing in both bundles,
@@ -42,6 +42,21 @@ Maven 3.9+.
 - Anything user-visible gets an i18n key in **both** bundles, added through the same
   commit.
 - Never log a token. The redaction converters are a safety net, not an excuse.
+- Public classes and the public API of services, configuration, security and utilities
+  carry English Javadoc. UI getters/setters and entity accessors may omit method-level
+  docs when the name is self-explanatory, but every package has a `package-info.java`.
+- Controllers that subscribe to `UiEventBus` implement `UiLifecycle` and dispose their
+  subscription (and any timeline) so reloading the language does not leak listeners.
+
+## Testing
+
+See [TESTING.md](TESTING.md) for the test categories, isolation rules, headless FXML
+constraints and how to run a single class:
+
+```bash
+mvn -Dtest=BettingLifecycleTest test
+mvn -Dskip.assets=true verify
+```
 
 ## Where things live
 
@@ -55,7 +70,10 @@ Maven 3.9+.
 | `service.music` | LavaPlayer playback, queue, engine routing, yt-dlp |
 | `service.tts` | Piper synthesis, voices, sanitization, speech queue |
 | `service.discord` | JDA lifecycle, commands, embeds, announcements |
-| `ui` | JavaFX screens, dialogs and view models |
+| `ui` | JavaFX screens, dialogs, view models and controller lifecycle |
+| `settings` | Typed settings, music engine choice and full reset |
+| `logging` / `net` | Token redaction; HTTPS-only downloads |
+| `util` | Money, retries, subprocesses, checksums and WAV output |
 | `diagnostics` | `--self-test` and the build-time asset fetcher |
 
 More detail in [ARCHITECTURE.md](ARCHITECTURE.md).

@@ -36,6 +36,14 @@ public final class EventEmbeds {
 	private static final DateTimeFormatter CLOSE_FORMAT =
 		DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
+	// Discord allows 4096 description characters, but the whole embed also has a 6000
+	// character budget once every field is added. Leave headroom for the fields.
+	private static final int MAX_TITLE = MessageEmbed.TITLE_MAX_LENGTH;
+	private static final int MAX_DESCRIPTION = 3_000;
+	private static final int MAX_FIELD_NAME = MessageEmbed.TITLE_MAX_LENGTH;
+	private static final int MAX_FIELD_VALUE = MessageEmbed.VALUE_MAX_LENGTH;
+	private static final int MAX_FOOTER = MessageEmbed.TEXT_MAX_LENGTH;
+
 	private EventEmbeds() {
 	}
 
@@ -44,31 +52,47 @@ public final class EventEmbeds {
 			String currency, String symbol) {
 		EmbedBuilder embed = new EmbedBuilder()
 			.setColor(colorFor(view.status()))
-			.setTitle(i18n.get(locale, DiscordMessages.EMBED_EVENT_TITLE, view.eventId(), view.title()));
+			.setTitle(clamp(i18n.get(locale, DiscordMessages.EMBED_EVENT_TITLE, view.eventId(), view.title()),
+				MAX_TITLE));
 
 		if (view.description() != null && !view.description().isBlank()) {
-			embed.setDescription(view.description());
+			embed.setDescription(clamp(view.description(), MAX_DESCRIPTION));
 		}
 
-		embed.addField(i18n.get(locale, DiscordMessages.EMBED_EVENT_OPTIONS), optionLines(i18n, locale, view,
-			symbol), false);
-		embed.addField(i18n.get(locale, DiscordMessages.EMBED_EVENT_POOL),
-			view.totalPool().setScale(Money.SCALE, java.math.RoundingMode.HALF_UP).toPlainString() + " "
+		embed.addField(clamp(i18n.get(locale, DiscordMessages.EMBED_EVENT_OPTIONS), MAX_FIELD_NAME),
+			clamp(optionLines(i18n, locale, view, symbol), MAX_FIELD_VALUE), false);
+		embed.addField(clamp(i18n.get(locale, DiscordMessages.EMBED_EVENT_POOL), MAX_FIELD_NAME),
+			clamp(view.totalPool().setScale(Money.SCALE, java.math.RoundingMode.HALF_UP).toPlainString() + " "
 				+ currency + " · " + i18n.get(locale, DiscordMessages.EMBED_EVENT_NO_BETS, view.betCount()),
-			true);
-		embed.addField(i18n.get(locale, DiscordMessages.EMBED_EVENT_CLOSES), closeText(i18n, locale, view), true);
+				MAX_FIELD_VALUE), true);
+		embed.addField(clamp(i18n.get(locale, DiscordMessages.EMBED_EVENT_CLOSES), MAX_FIELD_NAME),
+			clamp(closeText(i18n, locale, view), MAX_FIELD_VALUE), true);
 
 		if (view.winningOptionId() != null) {
 			view.options().stream()
 				.filter(option -> option.optionId() == view.winningOptionId())
 				.findFirst()
-				.ifPresent(winner -> embed.addField(i18n.get(locale, DiscordMessages.EMBED_EVENT_WINNER),
-					winner.label(), false));
+				.ifPresent(winner -> embed.addField(
+					clamp(i18n.get(locale, DiscordMessages.EMBED_EVENT_WINNER), MAX_FIELD_NAME),
+					clamp(winner.label(), MAX_FIELD_VALUE), false));
 		}
 
-		embed.setFooter(i18n.get(locale, DiscordMessages.EMBED_EVENT_FOOTER,
-			i18n.get(locale, view.status().labelKey()), i18n.get(locale, view.payoutMode().labelKey())));
+		embed.setFooter(clamp(i18n.get(locale, DiscordMessages.EMBED_EVENT_FOOTER,
+			i18n.get(locale, view.status().labelKey()), i18n.get(locale, view.payoutMode().labelKey())),
+			MAX_FOOTER));
 		return embed.build();
+	}
+
+	private static String clamp(String value, int maxLength) {
+		if (value == null || value.length() <= maxLength) {
+			return value;
+		}
+		int cut = maxLength - 1;
+		if (cut > 0 && Character.isHighSurrogate(value.charAt(cut - 1))
+				&& Character.isLowSurrogate(value.charAt(cut))) {
+			cut--;
+		}
+		return value.substring(0, cut) + "\u2026";
 	}
 
 	private static String optionLines(I18nService i18n, Locale locale, EventQueryService.EventView view,

@@ -4,8 +4,14 @@
 package souris.botdealer.service.discord;
 
 import java.util.Locale;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
+import jakarta.annotation.PreDestroy;
 import net.dv8tion.jda.api.events.guild.GuildReadyEvent;
+import org.springframework.beans.factory.annotation.Autowired;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -33,11 +39,27 @@ public class CommandDispatcher extends ListenerAdapter {
 	private final CommandRegistry registry;
 	private final I18nService i18n;
 	private final GuildConfigService guildConfig;
+	private final Executor commandExecutor;
 
+	@Autowired
 	public CommandDispatcher(CommandRegistry registry, I18nService i18n, GuildConfigService guildConfig) {
+		this(registry, i18n, guildConfig, Executors.newVirtualThreadPerTaskExecutor());
+	}
+
+	/** Test seam: a direct executor keeps assertions synchronous. */
+	CommandDispatcher(CommandRegistry registry, I18nService i18n, GuildConfigService guildConfig,
+			Executor commandExecutor) {
 		this.registry = registry;
 		this.i18n = i18n;
 		this.guildConfig = guildConfig;
+		this.commandExecutor = commandExecutor;
+	}
+
+	@PreDestroy
+	void shutdown() {
+		if (commandExecutor instanceof ExecutorService service) {
+			service.shutdown();
+		}
 	}
 
 	@Override
@@ -59,9 +81,24 @@ public class CommandDispatcher extends ListenerAdapter {
 
 	@Override
 	public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
+		// Handlers may touch H2, synthesize speech or resolve yt-dlp. Move them off the
+		// JDA gateway thread so one slow command cannot stall every other event.
+		try {
+			commandExecutor.execute(() -> handleCommand(event));
+		} catch (RejectedExecutionException e) {
+			handleCommand(event);
+		}
+	}
+
+	private void handleCommand(SlashCommandInteractionEvent event) {
 		CommandHandler handler = registry.byName().get(event.getName());
 		if (handler == null) {
 			event.reply(i18n.get(localeOf(event), DiscordMessages.ERROR_GENERIC)).setEphemeral(true).queue();
+			return;
+		}
+		if (event.getGuild() == null && handler.guildOnly()) {
+			event.reply(i18n.get(i18n.getLocale(), DiscordMessages.ERROR_GUILD_ONLY))
+				.setEphemeral(true).queue();
 			return;
 		}
 		try {
