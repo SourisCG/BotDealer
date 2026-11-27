@@ -1,55 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import souris.botdealer.ui.ResponsiveSplitPane?>
 
-<VBox xmlns:fx="http://javafx.com/fxml"
+<ScrollPane xmlns:fx="http://javafx.com/fxml"
     fx:controller="souris.botdealer.ui.sections.WalletsController"
-    styleClass="section-root" spacing="12">
-    <padding>
-        <Insets top="26" right="30" bottom="26" left="30"/>
-    </padding>
+    fitToWidth="true" fitToHeight="true" styleClass="section-scroll">
+    <content>
+        <VBox styleClass="section-root" spacing="12" minHeight="480">
+            <FlowPane hgap="12" vgap="8" alignment="CENTER_LEFT">
+                <Label fx:id="titleLabel" styleClass="section-title"/>
+                <HBox spacing="6" alignment="CENTER_LEFT">
+                    <Label text="%dashboard.guild" styleClass="field-label"/>
+                    <ComboBox fx:id="guildCombo" prefWidth="190"/>
+                </HBox>
+                <TextField fx:id="searchField" promptText="%wallets.search" prefWidth="180"/>
+                <Button fx:id="grantButton" onAction="#grant" styleClass="small-button"/>
+                <Button fx:id="removeButton" onAction="#remove" styleClass="small-button"/>
+                <Button fx:id="setButton" onAction="#setBalance" styleClass="small-button"/>
+            </FlowPane>
 
-    <HBox spacing="12" alignment="CENTER_LEFT">
-        <Label fx:id="titleLabel" styleClass="section-title"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Label text="%dashboard.guild" styleClass="field-label"/>
-        <ComboBox fx:id="guildCombo" prefWidth="190"/>
-        <TextField fx:id="searchField" promptText="%wallets.search" prefWidth="180"/>
-        <Button fx:id="grantButton" onAction="#grant" styleClass="small-button"/>
-        <Button fx:id="removeButton" onAction="#remove" styleClass="small-button"/>
-        <Button fx:id="setButton" onAction="#setBalance" styleClass="small-button"/>
-    </HBox>
+            <Label fx:id="summaryLabel" styleClass="note-label"/>
 
-    <Label fx:id="summaryLabel" styleClass="note-label"/>
+            <ResponsiveSplitPane VBox.vgrow="ALWAYS">
+                <items>
+                    <TableView fx:id="walletTable" minWidth="0" minHeight="200">
+                        <columns>
+                            <TableColumn fx:id="memberColumn" text="%wallets.column.member" prefWidth="240"
+                                minWidth="130"/>
+                            <TableColumn fx:id="balanceColumn" text="%wallets.column.balance" prefWidth="140"
+                                minWidth="90"/>
+                            <TableColumn fx:id="dailyColumn" text="%wallets.column.daily" prefWidth="160"
+                                minWidth="100"/>
+                        </columns>
+                    </TableView>
 
-    <HBox spacing="14" VBox.vgrow="ALWAYS">
-        <TableView fx:id="walletTable" HBox.hgrow="ALWAYS">
-            <columns>
-                <TableColumn fx:id="memberColumn" text="%wallets.column.member" prefWidth="240"/>
-                <TableColumn fx:id="balanceColumn" text="%wallets.column.balance" prefWidth="140"/>
-                <TableColumn fx:id="dailyColumn" text="%wallets.column.daily" prefWidth="160"/>
-            </columns>
-        </TableView>
-
-        <VBox styleClass="card" spacing="8" prefWidth="360" minWidth="300">
-            <Label fx:id="historyTitle" styleClass="card-title" wrapText="true"/>
-            <TableView fx:id="ledgerTable" prefHeight="320">
-                <columns>
-                    <TableColumn fx:id="ledgerWhenColumn" text="%wallets.column.when" prefWidth="120"/>
-                    <TableColumn fx:id="ledgerReasonColumn" text="%wallets.column.reason" prefWidth="130"/>
-                    <TableColumn fx:id="ledgerDeltaColumn" text="%wallets.column.delta" prefWidth="90"/>
-                    <TableColumn fx:id="ledgerAfterColumn" text="%wallets.column.after" prefWidth="90"/>
-                </columns>
-            </TableView>
-            <Label fx:id="statusLabel" styleClass="result-label" wrapText="true"/>
+                    <VBox styleClass="card" spacing="8" minWidth="280" prefWidth="340">
+                        <Label fx:id="historyTitle" styleClass="card-title" wrapText="true"/>
+                        <TableView fx:id="ledgerTable" prefHeight="320" minHeight="160" minWidth="0">
+                            <columns>
+                                <TableColumn fx:id="ledgerWhenColumn" text="%wallets.column.when" prefWidth="120"
+                                    minWidth="90"/>
+                                <TableColumn fx:id="ledgerReasonColumn" text="%wallets.column.reason"
+                                    prefWidth="130" minWidth="90"/>
+                                <TableColumn fx:id="ledgerDeltaColumn" text="%wallets.column.delta"
+                                    prefWidth="90" minWidth="70"/>
+                                <TableColumn fx:id="ledgerAfterColumn" text="%wallets.column.after"
+                                    prefWidth="90" minWidth="70"/>
+                            </columns>
+                        </TableView>
+                        <Label fx:id="statusLabel" styleClass="result-label" wrapText="true"/>
+                    </VBox>
+                </items>
+            </ResponsiveSplitPane>
         </VBox>
-    </HBox>
-</VBox>
+    </content>
+</ScrollPane>

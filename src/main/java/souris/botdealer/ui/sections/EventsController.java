@@ -29,6 +29,7 @@ import souris.botdealer.service.discord.UiEventBus;
 import souris.botdealer.service.discord.UiEvents;
 import souris.botdealer.service.economy.GuildConfigService;
 import souris.botdealer.ui.FxViewLoader;
+import souris.botdealer.ui.ResponsiveTableColumns;
 import souris.botdealer.ui.dialogs.EventEditorController;
 import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
@@ -165,6 +166,13 @@ public class EventsController implements UiLifecycle {
 		guildCombo.valueProperty().addListener((observable, oldValue, newValue) -> refresh());
 		eventTable.getSelectionModel().selectedItemProperty()
 			.addListener((observable, oldValue, newValue) -> showDetail(newValue));
+		ResponsiveTableColumns.configure(eventTable,
+			new ResponsiveTableColumns.ColumnSpec(idColumn, 560),
+			new ResponsiveTableColumns.ColumnSpec(betsColumn, 560),
+			new ResponsiveTableColumns.ColumnSpec(closesColumn, 560),
+			new ResponsiveTableColumns.ColumnSpec(modeColumn, 420));
+		ResponsiveTableColumns.configure(optionTable,
+			new ResponsiveTableColumns.ColumnSpec(optionIdColumn, 420));
 		refresh();
 	}
 

@@ -75,6 +75,7 @@ public class UiRouter {
 		double height = stage.getHeight() > 0 ? stage.getHeight() : 640;
 		Scene scene = sceneFactory.create(loaded.root(), width, height);
 		UiStyles.apply(scene);
+		Responsive.apply(scene);
 		stage.setScene(scene);
 		stage.setTitle(i18n.get("app.title"));
 		// Only commit the navigation once the new screen actually exists, so a failed

@@ -31,6 +31,7 @@ import souris.botdealer.service.economy.LedgerService;
 import souris.botdealer.service.economy.WalletService;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
+import souris.botdealer.ui.ResponsiveTableColumns;
 import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiStyles;
@@ -140,6 +141,11 @@ public class WalletsController implements UiLifecycle {
 		searchField.textProperty().addListener((observable, oldValue, newValue) -> refresh());
 		walletTable.getSelectionModel().selectedItemProperty()
 			.addListener((observable, oldValue, newValue) -> showHistory(newValue));
+		ResponsiveTableColumns.configure(walletTable,
+			new ResponsiveTableColumns.ColumnSpec(dailyColumn, 520));
+		ResponsiveTableColumns.configure(ledgerTable,
+			new ResponsiveTableColumns.ColumnSpec(ledgerWhenColumn, 420),
+			new ResponsiveTableColumns.ColumnSpec(ledgerAfterColumn, 420));
 		refresh();
 	}
 

@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
@@ -26,6 +27,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
+import javafx.stage.Screen;
 import javafx.stage.Window;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
@@ -34,6 +36,7 @@ import souris.botdealer.domain.PayoutMode;
 import souris.botdealer.i18n.I18nService;
 import souris.botdealer.service.betting.BetValidationException;
 import souris.botdealer.service.betting.EventService;
+import souris.botdealer.ui.Responsive;
 import souris.botdealer.ui.UiStyles;
 
 /**
@@ -117,6 +120,7 @@ public class EventEditorController {
 		dialog.getDialogPane().setContent(root);
 		dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 		UiStyles.apply(dialog.getDialogPane());
+		configureDialogSize(owner);
 
 		headingLabel.setText(i18n.get("events.editor.heading"));
 		titleFieldLabel.setText(i18n.get("events.editor.titleLabel"));
@@ -160,6 +164,18 @@ public class EventEditorController {
 	}
 
 	// ------------------------------------------------------------------ options
+
+	private void configureDialogSize(Window owner) {
+		Rectangle2D bounds = owner != null && owner.getWidth() > 0 && owner.getHeight() > 0
+			? new Rectangle2D(owner.getX(), owner.getY(), owner.getWidth(), owner.getHeight())
+			: Screen.getPrimary().getVisualBounds();
+		double maxWidth = Math.max(420, Math.min(620, bounds.getWidth() * 0.9));
+		double maxHeight = Math.max(380, Math.min(720, bounds.getHeight() * 0.9));
+		dialog.setResizable(true);
+		dialog.getDialogPane().setPrefSize(maxWidth, maxHeight);
+		dialog.getDialogPane().setMaxSize(maxWidth, maxHeight);
+		Responsive.apply(dialog.getDialogPane());
+	}
 
 	@FXML
 	private void addOption() {

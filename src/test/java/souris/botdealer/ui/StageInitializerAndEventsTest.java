@@ -3,6 +3,7 @@
  */
 package souris.botdealer.ui;
 
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class StageInitializerAndEventsTest {
@@ -36,19 +38,35 @@ class StageInitializerAndEventsTest {
 		Stage stage = mock(Stage.class);
 		UiRouter router = mock(UiRouter.class);
 		when(router.currentView()).thenReturn(View.WIZARD);
-		StageInitializer initializer = new StageInitializer(router);
+		StageInitializer initializer = new StageInitializer(router,
+			() -> new Rectangle2D(0, 0, 1920, 1080));
 
 		initializer.onApplicationEvent(new StageReadyEvent(stage));
 
 		InOrder order = inOrder(stage, router);
-		order.verify(stage).setMinWidth(900);
-		order.verify(stage).setMinHeight(600);
-		order.verify(stage).setWidth(1020);
-		order.verify(stage).setHeight(680);
+		order.verify(stage).setMinWidth(720);
+		order.verify(stage).setMinHeight(520);
+		order.verify(stage).setWidth(1100);
+		order.verify(stage).setHeight(720);
+		order.verify(stage).centerOnScreen();
 		order.verify(router).init(stage);
 		order.verify(router).showStartView();
 		order.verify(stage).show();
 		order.verify(router).currentView();
+	}
+
+	@Test
+	void stageInitializerClampsTheInitialSizeToSmallScreens() {
+		Stage stage = mock(Stage.class);
+		UiRouter router = mock(UiRouter.class);
+		StageInitializer initializer = new StageInitializer(router,
+			() -> new Rectangle2D(0, 0, 800, 600));
+
+		initializer.onApplicationEvent(new StageReadyEvent(stage));
+
+		verify(stage).setWidth(720);
+		verify(stage).setHeight(540);
+		verify(stage).centerOnScreen();
 	}
 
 	@Test

@@ -37,6 +37,7 @@ import souris.botdealer.service.tts.VoiceDownloader;
 import souris.botdealer.service.tts.VoiceRegistry;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
+import souris.botdealer.ui.ResponsiveTableColumns;
 import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiUtils;
@@ -183,6 +184,12 @@ public class TtsController implements UiLifecycle {
 				: i18n.get("tts.speakers.one")));
 		voiceSizeColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().sizeLabel()));
 		voiceDefaultColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().defaultLabel()));
+
+		ResponsiveTableColumns.configure(voiceTable,
+			new ResponsiveTableColumns.ColumnSpec(voiceSpeakersColumn, 560),
+			new ResponsiveTableColumns.ColumnSpec(voiceSizeColumn, 560),
+			new ResponsiveTableColumns.ColumnSpec(voiceDefaultColumn, 560),
+			new ResponsiveTableColumns.ColumnSpec(voiceLanguageColumn, 480));
 
 		catalogList.setCellFactory(list -> new javafx.scene.control.ListCell<>() {
 			@Override

@@ -10,6 +10,7 @@
 
 <!-- Main application shell: sidebar navigation, status bar, swappable content. -->
 <BorderPane xmlns:fx="http://javafx.com/fxml"
+    fx:id="shellRoot"
     fx:controller="souris.botdealer.ui.shell.MainShellController"
     styleClass="shell-root">
     <left>

@@ -11,6 +11,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -28,6 +29,7 @@ import souris.botdealer.settings.AppSettingsService;
 import souris.botdealer.settings.MusicEngine;
 import souris.botdealer.ui.FxViewLoader;
 import souris.botdealer.ui.Section;
+import souris.botdealer.ui.UiBreakpoints;
 import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiRouter;
 
@@ -42,6 +44,8 @@ import souris.botdealer.ui.UiRouter;
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class MainShellController implements UiLifecycle {
 
+	@FXML
+	private BorderPane shellRoot;
 	@FXML
 	private VBox navBox;
 	@FXML
@@ -105,6 +109,7 @@ public class MainShellController implements UiLifecycle {
 		populateStaticStatus();
 		refreshBotStatus();
 		highlightLanguageButton();
+		installResponsiveStatus();
 		select(Section.DASHBOARD);
 	}
 
@@ -192,6 +197,29 @@ public class MainShellController implements UiLifecycle {
 	}
 
 	// ---------------------------------------------------------------- status bar
+
+	private void installResponsiveStatus() {
+		if (shellRoot == null) {
+			return;
+		}
+		shellRoot.widthProperty().addListener((observable, oldValue, newValue) ->
+			applyResponsiveStatus(newValue.doubleValue()));
+		applyResponsiveStatus(shellRoot.getWidth());
+	}
+
+	private void applyResponsiveStatus(double width) {
+		UiBreakpoints.Tier tier = UiBreakpoints.of(width);
+		setStatusVisible(engineStatusLabel, tier != UiBreakpoints.Tier.NARROW);
+		setStatusVisible(currencyStatusLabel, tier != UiBreakpoints.Tier.NARROW);
+		setStatusVisible(storageStatusLabel, tier == UiBreakpoints.Tier.WIDE);
+	}
+
+	private static void setStatusVisible(Label label, boolean visible) {
+		if (label != null) {
+			label.setVisible(visible);
+			label.setManaged(visible);
+		}
+	}
 
 	private void populateStaticStatus() {
 		engineStatusLabel.setText(i18n.get("shell.status.engine",

@@ -43,6 +43,7 @@ import souris.botdealer.service.music.engine.EngineStatus;
 import souris.botdealer.service.music.engine.EngineUpdater;
 import souris.botdealer.settings.AppSettingKey;
 import souris.botdealer.settings.AppSettingsService;
+import souris.botdealer.ui.ResponsiveTableColumns;
 import souris.botdealer.ui.UiLifecycle;
 import souris.botdealer.ui.UiSelectionModel;
 import souris.botdealer.ui.UiUtils;
@@ -209,6 +210,10 @@ public class MusicController implements UiLifecycle {
 		queueIndexColumn.setCellValueFactory(cell -> new SimpleStringProperty(Integer.toString(cell.getValue().index())));
 		queueTitleColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().title()));
 		queueDurationColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().duration()));
+
+		ResponsiveTableColumns.configure(queueTable,
+			new ResponsiveTableColumns.ColumnSpec(queueIndexColumn, 480),
+			new ResponsiveTableColumns.ColumnSpec(queueDurationColumn, 480));
 
 		guildCombo.setItems(selection.guilds());
 		guildCombo.valueProperty().bindBidirectional(selection.selectedProperty());

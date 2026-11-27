@@ -8,9 +8,12 @@ import java.net.URI;
 
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.stage.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -62,6 +65,7 @@ public final class UiUtils {
 		area.setPrefRowCount(10);
 		alert.getDialogPane().setContent(area);
 		UiStyles.apply(alert.getDialogPane());
+		prepareDialog(alert);
 		return alert;
 	}
 
@@ -71,6 +75,17 @@ public final class UiUtils {
 		alert.setTitle(title);
 		alert.setHeaderText(header);
 		UiStyles.apply(alert.getDialogPane());
+		prepareDialog(alert);
 		return alert.showAndWait().filter(ButtonType.OK::equals).isPresent();
+	}
+
+	/** Makes a dialog resizable and keeps it inside the visible screen area. */
+	public static void prepareDialog(Dialog<?> dialog) {
+		DialogPane pane = dialog.getDialogPane();
+		double maxWidth = Math.max(360, Screen.getPrimary().getVisualBounds().getWidth() * 0.9);
+		double maxHeight = Math.max(260, Screen.getPrimary().getVisualBounds().getHeight() * 0.9);
+		dialog.setResizable(true);
+		pane.setMaxSize(Math.min(640, maxWidth), maxHeight);
+		Responsive.apply(pane);
 	}
 }
